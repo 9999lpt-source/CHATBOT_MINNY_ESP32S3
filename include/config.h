@@ -113,7 +113,10 @@ namespace audio {
 
 	constexpr uint8_t MIC_RESULT_QUEUE_LEN = 8;
 
-	constexpr bool VAD_DIAGNOSTIC_MODE = true;
+	constexpr bool VAD_DIAG_MODE = true;
+	constexpr uint32_t VAD_DIAG_FRAMES = 250;
+	constexpr uint32_t VAD_DIAG_WINDOW_FRAMES = 25;
+	constexpr uint8_t VAD_DIAG_QUEUE_LEN = 8;
 }
 
 #endif // CONFIG_H

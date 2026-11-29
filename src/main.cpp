@@ -17,18 +17,6 @@
 static volatile int32_t turnCounter = 0;
 static volatile int32_t requestedMicTurn = NO_TURN;
 
-// ===== HÀM GỌI KHI NHẤN NÚT =====
-static void onButtonPress()
-{
-	int32_t turn = turnCounter + 1;
-	turnCounter = turn;
-
-	if (!wsSendControl(ClientMsg::AudioStart, turn))
-		return;
-        
-    requestedMicTurn = turn;
-}
-
 // ===== KẾT QUẢ THU MICRO =====
 enum class MicResultReason : uint8_t
 {
@@ -51,6 +39,38 @@ struct MicResult
 
 static QueueHandle_t micResultQueue = nullptr;
 static std::atomic<uint32_t> droppedMicResults{0};  //phát hiện queue kết quả đầy
+
+struct 
+VadDiagReport
+{
+    uint32_t request;
+    uint32_t window;
+    uint16_t rmsMax;
+    uint16_t rmsMin;
+    uint16_t rmsAvg;
+};
+
+static QueueHandle_t vadDiagQueue = nullptr;
+static std::atomic<uint32_t> vadDiagRequest{0};
+static std::atomic<uint32_t> droppedVadReports{0};
+
+// ===== HÀM GỌI KHI NHẤN NÚT =====
+static void onButtonPress()
+{
+    if (audio::VAD_DIAG_MODE)
+    {
+        vadDiagRequest.fetch_add(1);
+        return;
+    }
+
+	int32_t turn = turnCounter + 1;
+	turnCounter = turn;
+
+	if (!wsSendControl(ClientMsg::AudioStart, turn))
+		return;
+        
+    requestedMicTurn = turn;
+}
 
 // ===== HÀM GỌI KHI THAY ĐỔI TRẠNG THÁI WIFI =====
 static void onWifiStatus(WifiStatus s)
@@ -150,6 +170,82 @@ static void publishMicResult(const MicResult &result)
         droppedMicResults.fetch_add(1);
 }
 
+// ===== HÀM HỖ TRỢ TEST VAD =====
+static void processVadDiagFrame(const int16_t* samples, size_t count)
+{
+    static uint32_t currentRequest = 0;
+    static uint32_t guardStartedMs = 0;
+    static bool listening = false;
+
+    static uint32_t frames = 0;
+    static uint32_t rmsSum = 0;
+    static uint16_t rmsMax = 0;
+    static uint16_t rmsMin = UINT16_MAX;
+
+    uint32_t requested = vadDiagRequest.load();
+
+    if (requested == 0) return;
+
+    //Một lần nhấn nút mới
+    if (requested != currentRequest)
+    {
+        currentRequest = requested;
+        listening = false;
+        frames = 0;
+        rmsSum = 0;
+        rmsMax = 0;
+        rmsMin = UINT16_MAX;
+        vadReset();
+    }
+
+    // Chống tiếng nút
+    if ((uint32_t)(millis() - guardStartedMs) < audio::BUTTON_AUDIO_GUARD_MS)
+        return;
+
+    // Bật chế độ nghe
+    if (!listening)
+    {
+        vadStartListening();
+        listening = true;
+    }
+
+    if (frames > audio::VAD_DIAG_FRAMES)
+        return;
+
+    // Chạy vad
+    VadEvent event = vadProcessFrame(samples, count);
+    if (event == VadEvent::InvalidFrame)
+        return;
+
+    // Cộng dồn RMS
+    uint16_t rms = vadGetStatus().rms;
+    rmsSum += rms;
+
+    if (rms < rmsMin) rmsMin = rms;
+    if (rms > rmsMax) rmsMax = rms;
+
+    frames++;
+    if (frames % audio::VAD_DIAG_WINDOW_FRAMES == 0)
+    {
+        VadDiagReport report = {
+            currentRequest,
+            frames / audio::VAD_DIAG_WINDOW_FRAMES,
+            rmsMin,
+            rmsMax,
+            (uint16_t)(rmsSum / audio::VAD_DIAG_WINDOW_FRAMES)
+        };
+
+        if (vadDiagQueue== nullptr || xQueueSend(vadDiagQueue, &report, 0) != pdTRUE)
+        {
+            droppedVadReports.fetch_add(1);
+        }
+
+        rmsSum = 0;
+        rmsMax = 0;
+        rmsMin = UINT16_MAX;
+    }
+}
+
 // ===== CALLBACK CHAY TRONG MIC_TASK =====
 static void onMicFrame(const int16_t *samples, size_t count)
 {
@@ -162,8 +258,9 @@ static void onMicFrame(const int16_t *samples, size_t count)
     static uint32_t guardStartedMs = 0;
 
     // === test vad ===
-    if (audio::VAD_DIAGNOSTIC_MODE)
+    if (audio::VAD_DIAG_MODE)
     {   
+        processVadDiagFrame(samples, count);
         return;
     }
 
@@ -277,6 +374,16 @@ static void createdMicResultQueue()
 
 }
 
+// === TẠO QUEUE VAD ===
+static void createdVadQueue()
+{
+    if (audio::VAD_DIAG_MODE)
+    {
+        vadDiagQueue = xQueueCreate(audio::VAD_DIAG_QUEUE_LEN, sizeof(VadDiagReport));
+        Serial.println(vadDiagQueue ? "[MAIN] vad queue ok!" : "[MAIN] vad queue fail!");
+    }
+}
+
 // ===== HÀM SETUP =====
 void setup()
 {
@@ -287,6 +394,7 @@ void setup()
 	initWs(onWsStatus, onWsMessage);
 	initWifi(onWifiStatus);
     createdMicResultQueue();
+    createdVadQueue();
 	initMic(onMicFrame);
 }
 
@@ -332,6 +440,28 @@ void loop()
             "[MIC] Mat %lu ban ghi ket qua\n",
             (unsigned long)lost
         );
+    }
+
+    if (audio::VAD_DIAG_MODE && vadDiagQueue)
+    {
+        VadDiagReport report;
+        
+        while (xQueueReceive(vadDiagQueue, &report, 0) == pdTRUE)
+        {
+             Serial.printf(
+                "[VAD] req=%lu window=%lu "
+                "min=%u avg=%u max=%u\n",
+                (unsigned long)report.request,
+                (unsigned long)report.window,
+                (unsigned)report.rmsMin,
+                (unsigned)report.rmsAvg,
+                (unsigned)report.rmsMax
+            );
+        }
+
+        uint32_t lost = droppedVadReports.exchange(0);
+        if(lost > 0)
+            Serial.printf("[VAD] Mat %lu bao cao\n", (unsigned long)lost);
     }
 
     delay(10);
