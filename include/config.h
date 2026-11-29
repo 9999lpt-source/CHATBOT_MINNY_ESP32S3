@@ -51,7 +51,7 @@ namespace net
 
 	// ----- WEBSOCKET -----
 	constexpr bool USE_LOCAL_SERVER = true;
-	constexpr const char *WS_HOST = USE_LOCAL_SERVER ? "192.168.1.40" : "chatbot-minny.onrender.com";
+	constexpr const char *WS_HOST = USE_LOCAL_SERVER ? "192.168.1.100" : "chatbot-minny.onrender.com";
 	constexpr uint16_t WS_PORT = USE_LOCAL_SERVER ? 8000 : 443;
 	constexpr bool WS_USE_SSL = !USE_LOCAL_SERVER;
 	constexpr const char *WS_PATH = "/ws/minny";
@@ -112,6 +112,8 @@ namespace audio {
 	constexpr bool LOG_MIC_ERROR = true;
 
 	constexpr uint8_t MIC_RESULT_QUEUE_LEN = 8;
+
+	constexpr bool VAD_DIAGNOSTIC_MODE = true;
 }
 
 #endif // CONFIG_H
