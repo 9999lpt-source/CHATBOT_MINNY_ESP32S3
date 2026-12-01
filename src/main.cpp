@@ -45,8 +45,8 @@ VadDiagReport
 {
     uint32_t request;
     uint32_t window;
-    uint16_t rmsMax;
     uint16_t rmsMin;
+    uint16_t rmsMax;
     uint16_t rmsAvg;
 };
 
@@ -190,6 +190,7 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
     if (requested != currentRequest)
     {
         currentRequest = requested;
+        guardStartedMs = millis();
         listening = false;
         frames = 0;
         rmsSum = 0;
@@ -209,7 +210,7 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
         listening = true;
     }
 
-    if (frames > audio::VAD_DIAG_FRAMES)
+    if (frames >= audio::VAD_DIAG_FRAMES)
         return;
 
     // Chạy vad
