@@ -46,7 +46,18 @@ static void calculateRmsValue(const int16_t* samples, size_t count)
 // ===== TÍNH TRUNG VỊ =====
 static uint16_t calculateMedianValue()
 {
-    return 0;
+    for (size_t i = 1; i < audio::VAD_CALIBRATE_FRAMES; i++)
+    {
+        uint16_t rms = calibrationRms[i];
+        size_t j = i;
+        while (j > 0 && calibrationRms[j - 1] > rms)
+        {
+            calibrationRms[j] = calibrationRms[j - 1];
+            j--;
+        }
+        calibrationRms[j] = rms;
+    }
+    return calibrationRms[audio::VAD_CALIBRATE_FRAMES / 2];
 }
 
 // ===== XỬ LÝ VAD (TÍNH RMS) =====
@@ -82,6 +93,6 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
 
 VadStatus vadGetStatus()
 {
-    VadStatus result = { currentState, processedFrames, currentRms};
+    VadStatus result = { currentState, processedFrames, currentRms, noiseFloor, calibrationsFrame};
     return result;
 }
