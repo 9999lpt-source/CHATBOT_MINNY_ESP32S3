@@ -175,7 +175,7 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
 {
     static uint32_t currentRequest = 0;
     static uint32_t guardStartedMs = 0;
-    static bool listening = false;
+    static bool calibrating = false;
 
     static uint32_t frames = 0;
     static uint32_t rmsSum = 0;
@@ -191,7 +191,7 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
     {
         currentRequest = requested;
         guardStartedMs = millis();
-        listening = false;
+        calibrating = false;
         frames = 0;
         rmsSum = 0;
         rmsMax = 0;
@@ -204,10 +204,10 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
         return;
 
     // Bật chế độ nghe
-    if (!listening)
+    if (!calibrating)
     {
         vadStartCalibration();
-        listening = true;
+        calibrating = true;
     }
 
     if (frames >= audio::VAD_DIAG_FRAMES)
