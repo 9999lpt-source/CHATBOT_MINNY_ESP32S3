@@ -25,6 +25,8 @@ void vadStartCalibration()
     currentState = VadState::Listening;
     processedFrames = 0;
     currentRms = 0; 
+    noiseFloor = 0;
+    calibrationsFrame = 0;
 }
 
 // ===== TÍNH RMS =====
@@ -41,17 +43,38 @@ static void calculateRmsValue(const int16_t* samples, size_t count)
     currentRms = (uint16_t)sqrtf(meanSq);
 }
 
+// ===== TÍNH TRUNG VỊ =====
+static uint16_t calculateMedianValue()
+{
+    return 0;
+}
+
 // ===== XỬ LÝ VAD (TÍNH RMS) =====
 VadEvent vadProcessFrame(const int16_t* samples, size_t count)
 {
     if (samples == nullptr || count != audio::FRAME_SAMPLES)
         return VadEvent::InvalidFrame;
 
+    // Trạng thái chờ
     if (currentState == VadState::Idle)
         return VadEvent::None;
 
-    calculateRmsValue(samples, count);
+    // Trạng thái hiệu chỉnh
+    if (currentState == VadState::Calibrating)
+    {
+        calculateRmsValue(samples, count);
+        calibrationRms[calibrationsFrame] = currentRms;
+        calibrationsFrame++;
 
+        if (calibrationsFrame < 25)
+            return VadEvent::None;
+        else
+            noiseFloor = calculateMedianValue();
+            currentState = VadState::Listening;
+            return VadEvent::Calibrated;
+    }
+
+    calculateRmsValue(samples, count);
     processedFrames++;
 
     return VadEvent::None;
