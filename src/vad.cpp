@@ -22,7 +22,7 @@ void vadReset()
 // ===== BẮT ĐẦU NGHE (NHẤN NÚT, CHỜ NÓI) =====
 void vadStartCalibration()
 {
-    currentState = VadState::Listening;
+    currentState = VadState::Calibrating;
     processedFrames = 0;
     currentRms = 0; 
     noiseFloor = 0;
@@ -66,7 +66,7 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
         calibrationRms[calibrationsFrame] = currentRms;
         calibrationsFrame++;
 
-        if (calibrationsFrame < 25)
+        if (calibrationsFrame < audio::VAD_CALIBRATE_FRAMES)
             return VadEvent::None;
         else
             noiseFloor = calculateMedianValue();
