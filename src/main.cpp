@@ -206,7 +206,7 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
     // Bật chế độ nghe
     if (!listening)
     {
-        vadStartListening();
+        vadStartCalibration();
         listening = true;
     }
 

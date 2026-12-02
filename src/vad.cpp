@@ -7,6 +7,10 @@ static VadState currentState = VadState::Idle;
 static uint32_t processedFrames = 0;
 static uint16_t currentRms = 0;
 
+static uint16_t noiseFloor = 0;
+static uint16_t calibrationRms[audio::VAD_CALIBRATE_FRAMES] = {};
+static uint32_t calibrationsFrame = 0;
+
 // ===== RESET VAD =====
 void vadReset()
 {
@@ -16,7 +20,7 @@ void vadReset()
 }
 
 // ===== BẮT ĐẦU NGHE (NHẤN NÚT, CHỜ NÓI) =====
-void vadStartListening()
+void vadStartCalibration()
 {
     currentState = VadState::Listening;
     processedFrames = 0;

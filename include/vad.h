@@ -8,6 +8,7 @@
 enum class VadState : uint8_t
 {
     Idle,       // Chờ nhấn nút
+    Calibrating,// Hiệu chỉnh nền
     Listening,  // Chờ nói
     Candidate,  // Có tín hiệu, xác minh đang nói
     Speaking    // Đang nói
@@ -23,6 +24,7 @@ enum class VadEvent : uint8_t
     MaxDuration,    // Đạt giới hạn nói tối đa
     Rejected,       // Tiếng nói không đạt điều kiện
     InvalidFrame,   // Khung âm thanh không đúng
+    Calibrated,          // Hiệu chỉnh hoàn tất
 };
 
 // Cấu trúc vad
@@ -31,11 +33,13 @@ struct VadStatus
     VadState state;
     uint32_t framesProcessed;
     uint16_t rms;
+    uint16_t noiseFloor;
+    uint32_t calibrationFrames;
 };
 
-void vadReset();                                                // Reset vad
-void vadStartListening();                                       // Bắt đầu phiên nói mới
-VadEvent vadProcessFrame(const int16_t* samples, size_t count);  // Xử lý 1 khung, trả về sự kiện
-VadStatus vadGetStatus();                                       // Lấy bản sao trạng thái hiện tại
+void vadReset();                                               // Reset vad
+void vadStartCalibration();                                    // Bắt đầu phiên nói mới
+VadEvent vadProcessFrame(const int16_t* samples, size_t count);// Xử lý 1 khung, trả về sự kiện
+VadStatus vadGetStatus();                                      // Lấy bản sao trạng thái hiện tại
 
 #endif // VAD_H

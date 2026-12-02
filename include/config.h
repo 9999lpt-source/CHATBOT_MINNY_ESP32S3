@@ -117,6 +117,12 @@ namespace audio {
 	constexpr uint32_t VAD_DIAG_FRAMES = 250;
 	constexpr uint32_t VAD_DIAG_WINDOW_FRAMES = 25;
 	constexpr uint8_t VAD_DIAG_QUEUE_LEN = 8;
+
+	constexpr uint32_t VAD_CALIBRATE_MS = 500;
+	constexpr uint32_t VAD_CALIBRATE_FRAMES = VAD_CALIBRATE_MS * SAMPLE_RATE / (FRAME_SAMPLES * 1000);
+	static_assert (VAD_CALIBRATE_FRAMES == 25, "Hieu chinh VAD phai gom 25 khung");
 }
+
+
 
 #endif // CONFIG_H
