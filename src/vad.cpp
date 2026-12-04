@@ -17,6 +17,8 @@ void vadReset()
     currentState = VadState::Idle;
     processedFrames = 0;
     currentRms = 0;
+    noiseFloor = 0;
+    calibrationsFrame = 0;
 }
 
 // ===== BẮT ĐẦU NGHE (NHẤN NÚT, CHỜ NÓI) =====
@@ -66,6 +68,9 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
     if (samples == nullptr || count != audio::FRAME_SAMPLES)
         return VadEvent::InvalidFrame;
 
+    if (calibrationsFrame >= audio::VAD_CALIBRATE_FRAMES)
+        return VadEvent::InvalidFrame;
+
     // Trạng thái chờ
     if (currentState == VadState::Idle)
         return VadEvent::None;
@@ -79,10 +84,10 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
 
         if (calibrationsFrame < audio::VAD_CALIBRATE_FRAMES)
             return VadEvent::None;
-        else
-            noiseFloor = calculateMedianValue();
-            currentState = VadState::Listening;
-            return VadEvent::Calibrated;
+        
+        noiseFloor = calculateMedianValue();
+        currentState = VadState::Listening;
+        return VadEvent::Calibrated;
     }
 
     calculateRmsValue(samples, count);

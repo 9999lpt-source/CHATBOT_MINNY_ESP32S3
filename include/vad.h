@@ -19,7 +19,7 @@ enum class VadEvent : uint8_t
 {
     None,           // Không có sự kiện
     SpeechStart,    // Bắt dầu nói
-    SPeechEnd,      // Kết thúc lời nói hợp lệ
+    SpeechEnd,      // Kết thúc lời nói hợp lệ
     NoSpeech,       // Chờ nhưng không nói
     MaxDuration,    // Đạt giới hạn nói tối đa
     Rejected,       // Tiếng nói không đạt điều kiện

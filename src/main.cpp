@@ -241,7 +241,7 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
             currtentVad.calibrationFrames
         };
 
-        if (vadDiagQueue== nullptr || xQueueSend(vadDiagQueue, &report, 0) != pdTRUE)
+        if (vadDiagQueue == nullptr || xQueueSend(vadDiagQueue, &report, 0) != pdTRUE)
         {
             droppedVadReports.fetch_add(1);
         }
