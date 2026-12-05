@@ -76,7 +76,7 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
     if (currentState == VadState::Calibrating)
     {
         if (calibrationsFrame >= audio::VAD_CALIBRATE_FRAMES)
-        return VadEvent::InvalidFrame;
+            return VadEvent::InvalidFrame;
 
         calculateRmsValue(samples, count);
         calibrationRms[calibrationsFrame] = currentRms;
