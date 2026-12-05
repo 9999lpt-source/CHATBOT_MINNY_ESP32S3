@@ -68,9 +68,6 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
     if (samples == nullptr || count != audio::FRAME_SAMPLES)
         return VadEvent::InvalidFrame;
 
-    if (calibrationsFrame >= audio::VAD_CALIBRATE_FRAMES)
-        return VadEvent::InvalidFrame;
-
     // Trạng thái chờ
     if (currentState == VadState::Idle)
         return VadEvent::None;
@@ -78,6 +75,9 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
     // Trạng thái hiệu chỉnh
     if (currentState == VadState::Calibrating)
     {
+        if (calibrationsFrame >= audio::VAD_CALIBRATE_FRAMES)
+        return VadEvent::InvalidFrame;
+
         calculateRmsValue(samples, count);
         calibrationRms[calibrationsFrame] = currentRms;
         calibrationsFrame++;
