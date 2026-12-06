@@ -86,7 +86,8 @@ namespace task
 } // namespace task
 
 // ===== AUDIO =====
-namespace audio {
+namespace audio
+{
 	constexpr uint32_t SAMPLE_RATE = 16000; // Hz
 	constexpr uint32_t FRAME_SAMPLES = 320; // 20ms
 	constexpr int MIC_DMA_COUNT = 4; // số khối DMA
@@ -112,21 +113,29 @@ namespace audio {
 	constexpr bool LOG_MIC_ERROR = true;
 
 	constexpr uint8_t MIC_RESULT_QUEUE_LEN = 8;
+}
 
-	constexpr bool VAD_DIAG_MODE = true;
-	constexpr uint32_t VAD_DIAG_FRAMES = 250;
-	constexpr uint32_t VAD_DIAG_WINDOW_FRAMES = 25;
-	constexpr uint8_t VAD_DIAG_QUEUE_LEN = 8;
+// ===== VAD =====
+namespace vad
+{
+	constexpr bool DIAG_MODE = true;
+	constexpr uint32_t DIAG_FRAMES = 250;
+	constexpr uint32_t DIAG_WINDOW_FRAMES = 25;
+	constexpr uint8_t DIAG_QUEUE_LEN = 8;
 
-	constexpr uint32_t VAD_CALIBRATE_MS = 500;
-	constexpr uint32_t VAD_CALIBRATE_FRAMES = VAD_CALIBRATE_MS * SAMPLE_RATE / (FRAME_SAMPLES * 1000);
-	static_assert (VAD_CALIBRATE_FRAMES == 25, "Hieu chinh VAD phai gom 25 khung");
+	constexpr uint32_t CALIBRATE_MS = 500;
+	constexpr uint32_t CALIBRATE_FRAMES = CALIBRATE_MS * audio::SAMPLE_RATE / (audio::FRAME_SAMPLES * 1000);
+	static_assert (CALIBRATE_FRAMES == 25, "Hieu chinh VAD phai gom 25 khung");
 
-	constexpr uint32_t VAD_START_RATIO = 3;		// Bắt đầu nói chia cho nền
-	constexpr uint32_t VAD_KEEP_RATIO = 2;		// Giữ nói chia cho nền
-	constexpr uint32_t VAD_START_MARGIN = 400;	// Bắt đầu nói trừ cho nền
-	constexpr uint32_t VAD_KEEP_MARGIN = 150;	// Giữ nói trừ cho nền
-	constexpr uint32_t VAD_MAX_RMS = 32768;		// RMS tối đa
+	constexpr uint32_t CONFIRM_MS = 100;
+	constexpr uint32_t CONFIRM_FRAMES = CONFIRM_MS * audio::SAMPLE_RATE / (audio::FRAME_SAMPLES * 1000);
+	static_assert (CONFIRM_FRAMES == 5, "Xac nhan VAD phai gom 5 khung");
+
+	constexpr uint32_t START_RATIO = 3;		// Bắt đầu nói chia cho nền
+	constexpr uint32_t KEEP_RATIO = 2;		// Giữ nói chia cho nền
+	constexpr uint32_t START_MARGIN = 400;	// Bắt đầu nói trừ cho nền
+	constexpr uint32_t KEEP_MARGIN = 150;	// Giữ nói trừ cho nền
+	constexpr uint32_t MAX_RMS = 32768;		// RMS tối đa
 }
 
 

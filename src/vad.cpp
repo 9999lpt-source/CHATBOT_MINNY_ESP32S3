@@ -7,12 +7,16 @@ static VadState currentState = VadState::Idle;
 static uint32_t processedFrames = 0;
 static uint16_t currentRms = 0;
 
-static uint16_t noiseFloor = 0;
-static uint16_t calibrationRms[audio::VAD_CALIBRATE_FRAMES] = {};
-static uint32_t calibrationsFrame = 0;
+// hiệu chỉnh
+static uint16_t noiseFloor = 0;                             // Nền
+static uint16_t calibrationRms[vad::CALIBRATE_FRAMES] = {}; // Mảng chứa 25 khung hiệu chỉnh
+static uint32_t calibrationsFrame = 0;                      // Bộ đếm khung hiệu chỉnh
+
 
 static uint16_t startThreshold = 0;
 static uint16_t keepThreshold = 0;
+
+static uint32_t candidateFrames = 0;
 
 // ===== RESET VAD =====
 void vadReset()
@@ -24,6 +28,7 @@ void vadReset()
     calibrationsFrame = 0;
     keepThreshold = 0;
     startThreshold = 0;
+    candidateFrames = 0;
 }
 
 // ===== BẮT ĐẦU NGHE (NHẤN NÚT, CHỜ NÓI) =====
@@ -36,6 +41,7 @@ void vadStartCalibration()
     calibrationsFrame = 0;
     keepThreshold = 0;
     startThreshold = 0;
+    candidateFrames = 0;
 }
 
 // ===== TÍNH RMS =====
@@ -55,7 +61,7 @@ static void calculateRmsValue(const int16_t* samples, size_t count)
 // ===== TÍNH TRUNG VỊ =====
 static uint16_t calculateMedianValue()
 {
-    for (size_t i = 1; i < audio::VAD_CALIBRATE_FRAMES; i++)
+    for (size_t i = 1; i < vad::CALIBRATE_FRAMES; i++)
     {
         uint16_t rms = calibrationRms[i];
         size_t j = i;
@@ -66,7 +72,7 @@ static uint16_t calculateMedianValue()
         }
         calibrationRms[j] = rms;
     }
-    return calibrationRms[audio::VAD_CALIBRATE_FRAMES / 2];
+    return calibrationRms[vad::CALIBRATE_FRAMES / 2];
 }
 
 // ===== HÀM TÍNH NGƯỠNG PHÁT HIỆN VÀ GIỮ NÓI =====
@@ -75,15 +81,15 @@ static void calculateThresholds()
     uint32_t tempsNoiseFloor = noiseFloor;
 
     // Tính ngưỡng phát hiện giọng nói
-    uint32_t startByRatio = tempsNoiseFloor * audio::VAD_START_RATIO;
-    uint32_t startByMargin = tempsNoiseFloor + audio::VAD_START_MARGIN;
+    uint32_t startByRatio = tempsNoiseFloor * vad::START_RATIO;
+    uint32_t startByMargin = tempsNoiseFloor + vad::START_MARGIN;
     uint32_t start = startByRatio > startByMargin ? startByRatio : startByMargin;
-    if (start > audio::VAD_MAX_RMS)
-        start = audio::VAD_MAX_RMS;
+    if (start > vad::MAX_RMS)
+        start = vad::MAX_RMS;
 
     // Tính ngưỡng giữ giọng nói
-    uint32_t keepByRatio = tempsNoiseFloor * audio::VAD_KEEP_RATIO;
-    uint32_t keepByMargin = tempsNoiseFloor + audio::VAD_KEEP_MARGIN;
+    uint32_t keepByRatio = tempsNoiseFloor * vad::KEEP_RATIO;
+    uint32_t keepByMargin = tempsNoiseFloor + vad::KEEP_MARGIN;
     uint32_t keep = keepByRatio > keepByMargin ? keepByRatio : keepByMargin;
     if (keep >= start)
         keep = start -1;
@@ -106,14 +112,14 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
     // Trạng thái hiệu chỉnh
     if (currentState == VadState::Calibrating)
     {
-        if (calibrationsFrame >= audio::VAD_CALIBRATE_FRAMES)
+        if (calibrationsFrame >= vad::CALIBRATE_FRAMES)
             return VadEvent::InvalidFrame;
 
         calculateRmsValue(samples, count);
         calibrationRms[calibrationsFrame] = currentRms;
         calibrationsFrame++;
 
-        if (calibrationsFrame < audio::VAD_CALIBRATE_FRAMES)
+        if (calibrationsFrame < vad::CALIBRATE_FRAMES)
             return VadEvent::None;
         
         // Tính trung vị
@@ -129,6 +135,38 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
     calculateRmsValue(samples, count);
     processedFrames++;
 
+    // Trạng thái lắng nghe
+    if (currentState == VadState::Listening)
+    {
+        if (currentRms >= startThreshold)
+        {
+            currentState = VadState::Candidate;
+            candidateFrames = 1;
+        }
+        return VadEvent::None;
+    }
+
+    // Trạng thái phát hiện giọng nói
+    if (currentState == VadState::Candidate)
+    {
+        if (currentRms < keepThreshold)
+        {
+            currentState = VadState::Listening;
+            candidateFrames = 0;
+            return VadEvent::None;
+        }
+
+        candidateFrames++;
+
+        if (candidateFrames >= vad::CONFIRM_FRAMES)
+        {
+            currentState = VadState::Speaking;
+            return VadEvent::SpeechStart;
+        }
+
+        return VadEvent::None;
+    }
+
     return VadEvent::None;
 }
 
@@ -139,9 +177,9 @@ VadStatus vadGetStatus()
         processedFrames,
         currentRms,
         noiseFloor,
-        calibrationsFrame,
         startThreshold,
-        keepThreshold
+        keepThreshold,
+        candidateFrames
     };
     return result;
 }
