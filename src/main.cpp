@@ -395,6 +395,54 @@ static void createdVadQueue()
     }
 }
 
+static void testVadMedian(
+    uint16_t normalRms,
+    uint16_t specialRms,
+    uint32_t specialFrames)
+{
+    int16_t samples[audio::FRAME_SAMPLES];
+
+    vadReset();
+    vadStartCalibration();
+
+    for (uint32_t frame = 0;
+         frame < audio::VAD_CALIBRATE_FRAMES;
+         frame++)
+    {
+        int16_t value = (frame < specialFrames)
+                            ? specialRms
+                            : normalRms;
+
+        for (size_t i = 0; i < audio::FRAME_SAMPLES; i++)
+        {
+            samples[i] = value;
+        }
+
+        VadEvent event = vadProcessFrame(
+            samples,
+            audio::FRAME_SAMPLES
+        );
+
+        if (frame == 23 || frame == 24)
+        {
+            VadStatus status = vadGetStatus();
+
+            Serial.printf(
+                "[TEST] frame=%lu state=%u event=%u "
+                "noise=%u calibrated=%lu "
+                "startThreshold=%u keepThreshold=%u\n",
+                (unsigned long)(frame + 1),
+                (unsigned)status.state,
+                (unsigned)event,
+                (unsigned)status.noiseFloor,
+                (unsigned long)status.calibrationFrames,
+                (unsigned)status.startThreshold,
+                (unsigned)status.keepThreshold
+            );
+        }
+    }
+}
+
 // ===== HÀM SETUP =====
 void setup()
 {
@@ -406,6 +454,29 @@ void setup()
 	initWifi(onWifiStatus);
     createdMicResultQueue();
     createdVadQueue();
+
+    Serial.println("[TEST] Case A");
+    testVadMedian(0, 0, 0);
+
+    Serial.println("[TEST] Case B");
+    testVadMedian(100, 100, 0);
+
+    Serial.println("[TEST] Case C");
+    testVadMedian(200, 200, 0);
+
+    Serial.println("[TEST] Case D");
+    testVadMedian(250, 250, 0);
+
+    Serial.println("[TEST] Case E");
+    testVadMedian(600, 600, 0);
+
+    Serial.println("[TEST] Case F");
+    testVadMedian(8000, 8000, 0);
+
+    Serial.println("[TEST] Case F");
+    testVadMedian(32768, 32768, 0);
+
+    vadReset();
 	initMic(onMicFrame);
 }
 
@@ -462,7 +533,7 @@ void loop()
              Serial.printf(
                 "[VAD] req=%lu window=%lu "
                 "min=%u avg=%u max=%u "
-                "noise=%lu calibrateFrame=%lu"
+                "noise=%lu calibrateFrame=%lu "
                 "startThreshold=%lu keepThreshold=%lu\n",
                 (unsigned long)report.request,
                 (unsigned long)report.window,

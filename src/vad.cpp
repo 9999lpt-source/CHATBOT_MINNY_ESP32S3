@@ -74,20 +74,20 @@ static void calculateThresholds()
 
     // Tính ngưỡng phát hiện giọng nói
     uint32_t startByRatio = tempsNoiseFloor * audio::VAD_START_RATIO;
-    uint32_t startByMargin = tempsNoiseFloor * audio::VAD_START_MARGIN;
+    uint32_t startByMargin = tempsNoiseFloor + audio::VAD_START_MARGIN;
     uint32_t start = startByRatio > startByMargin ? startByRatio : startByMargin;
     if (start > audio::VAD_MAX_RMS)
         start = audio::VAD_MAX_RMS;
 
     // Tính ngưỡng giữ giọng nói
     uint32_t keepByRatio = tempsNoiseFloor * audio::VAD_KEEP_RATIO;
-    uint32_t keepByMargin = tempsNoiseFloor * audio::VAD_KEEP_MARGIN;
+    uint32_t keepByMargin = tempsNoiseFloor + audio::VAD_KEEP_MARGIN;
     uint32_t keep = keepByRatio > keepByMargin ? keepByRatio : keepByMargin;
     if (keep >= start)
         keep = start -1;
 
-    startThreshold = start;
-    keepThreshold = keep;
+    startThreshold = (uint16_t)start;
+    keepThreshold = (uint16_t)keep;
 
 }
 
