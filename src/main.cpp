@@ -189,7 +189,6 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
     static uint32_t windowFrames = 0;
     static uint32_t rmsSum = 0;
     static uint16_t rmsMin = UINT16_MAX;
-    static uint16_t rmsAvg = 0;
     static uint16_t rmsMax = 0;
 
     uint32_t requested = vadDiagRequest.load();
@@ -206,7 +205,6 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
         windowFrames = 0;
         rmsSum = 0;
         rmsMin = UINT16_MAX;
-        rmsAvg = 0;
         rmsMax = 0;
         vadReset();
     }
@@ -240,7 +238,7 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
     uint16_t rms = currtentVad.rms;
     rmsSum += rms;
 
-    rmsAvg = rmsSum / windowFrames;
+    uint16_t rmsAvg = (uint16_t)(rmsSum / windowFrames);
     if (rms < rmsMin) rmsMin = rms;
     if (rms > rmsMax) rmsMax = rms;
 
@@ -531,7 +529,7 @@ void loop()
         {
              Serial.printf(
                 "[VAD] req=%lu frame=%lu windowFrame=%lu "
-                "event=%u state=%u "
+                "event=%u state=%u rms=%u "
                 "min=%u avg=%u max=%u noise=%lu "
                 "start=%lu keep=%lu "
                 "candidateFrames=%lu\n",
@@ -540,6 +538,7 @@ void loop()
                 (unsigned long)report.windowFrames,
                 (unsigned)report.event,
                 (unsigned)report.state,
+                (unsigned)report.rms,
                 (unsigned)report.rmsMin,
                 (unsigned)report.rmsAvg,
                 (unsigned)report.rmsMax,
