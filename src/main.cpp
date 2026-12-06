@@ -473,7 +473,7 @@ void setup()
     Serial.println("[TEST] Case F");
     testVadMedian(8000, 8000, 0);
 
-    Serial.println("[TEST] Case F");
+    Serial.println("[TEST] Case G");
     testVadMedian(32768, 32768, 0);
 
     vadReset();

@@ -34,6 +34,8 @@ void vadStartCalibration()
     currentRms = 0; 
     noiseFloor = 0;
     calibrationsFrame = 0;
+    keepThreshold = 0;
+    startThreshold = 0;
 }
 
 // ===== TÍNH RMS =====
