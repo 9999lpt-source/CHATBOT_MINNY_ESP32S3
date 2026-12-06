@@ -44,10 +44,14 @@ struct
 VadDiagReport
 {
     uint32_t request;
-    uint32_t window;
+    uint32_t frame;
+    uint32_t windowFrames;
+    VadEvent event;
+    VadState state;
+    uint16_t rms;
     uint16_t rmsMin;
-    uint16_t rmsMax;
     uint16_t rmsAvg;
+    uint16_t rmsMax;
     uint16_t noiseFloor;
     uint16_t startThreshold;
     uint16_t keepThreshold;
@@ -182,9 +186,11 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
     static bool calibrating = false;
 
     static uint32_t frames = 0;
+    static uint32_t windowFrames = 0;
     static uint32_t rmsSum = 0;
-    static uint16_t rmsMax = 0;
     static uint16_t rmsMin = UINT16_MAX;
+    static uint16_t rmsAvg = 0;
+    static uint16_t rmsMax = 0;
 
     uint32_t requested = vadDiagRequest.load();
 
@@ -197,9 +203,11 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
         guardStartedMs = millis();
         calibrating = false;
         frames = 0;
+        windowFrames = 0;
         rmsSum = 0;
-        rmsMax = 0;
         rmsMin = UINT16_MAX;
+        rmsAvg = 0;
+        rmsMax = 0;
         vadReset();
     }
 
@@ -221,25 +229,33 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
     VadEvent event = vadProcessFrame(samples, count);
     if (event == VadEvent::InvalidFrame)
         return;
+    
+    frames++;
+    windowFrames++;
 
     VadStatus currtentVad = vadGetStatus();
+    VadState currentVadState = currtentVad.state;
 
     // Cộng dồn RMS
     uint16_t rms = currtentVad.rms;
     rmsSum += rms;
 
+    rmsAvg = rmsSum / windowFrames;
     if (rms < rmsMin) rmsMin = rms;
     if (rms > rmsMax) rmsMax = rms;
 
-    frames++;
-    if (frames % vad::DIAG_WINDOW_FRAMES == 0)
+    if (frames % vad::DIAG_WINDOW_FRAMES == 0 || event == VadEvent::SpeechStart)
     {
         VadDiagReport report = {
             currentRequest,
-            frames / vad::DIAG_WINDOW_FRAMES,
+            frames,
+            windowFrames,
+            event,
+            currentVadState,
+            rms,
             rmsMin,
+            rmsAvg,
             rmsMax,
-            (uint16_t)(rmsSum / vad::DIAG_WINDOW_FRAMES),
             currtentVad.noiseFloor,
             currtentVad.startThreshold,
             currtentVad.keepThreshold,
@@ -251,9 +267,14 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
             droppedVadReports.fetch_add(1);
         }
 
-        rmsSum = 0;
-        rmsMax = 0;
-        rmsMin = UINT16_MAX;
+        if (windowFrames == vad::DIAG_WINDOW_FRAMES)
+        {
+            rmsSum = 0;
+            rmsMax = 0;
+            rmsMin = UINT16_MAX;
+            windowFrames = 0;
+        }
+
     }
 }
 
@@ -436,10 +457,6 @@ static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t po
             (unsigned long)status.candidateFrames
         );
     }
-
-
-
-    // CÁC KHUNG SAU HIỆU CHUẨN 
 }
 
 // ===== HÀM SETUP =====
@@ -501,13 +518,9 @@ void loop()
     }
 
     uint32_t lost = droppedMicResults.exchange(0);
-
     if (lost > 0)
     {
-        Serial.printf(
-            "[MIC] Mat %lu ban ghi ket qua\n",
-            (unsigned long)lost
-        );
+        Serial.printf("[MIC] Mat %lu ban ghi ket qua\n",(unsigned long)lost);
     }
 
     if (vad::DIAG_MODE && vadDiagQueue)
@@ -517,12 +530,16 @@ void loop()
         while (xQueueReceive(vadDiagQueue, &report, 0) == pdTRUE)
         {
              Serial.printf(
-                "[VAD] req=%lu window=%lu "
+                "[VAD] req=%lu frame=%lu windowFrame=%lu "
+                "event=%u state=%u "
                 "min=%u avg=%u max=%u noise=%lu "
-                "startThreshold=%lu keepThreshold=%lu "
+                "start=%lu keep=%lu "
                 "candidateFrames=%lu\n",
                 (unsigned long)report.request,
-                (unsigned long)report.window,
+                (unsigned long)report.frame,
+                (unsigned long)report.windowFrames,
+                (unsigned)report.event,
+                (unsigned)report.state,
                 (unsigned)report.rmsMin,
                 (unsigned)report.rmsAvg,
                 (unsigned)report.rmsMax,
