@@ -424,10 +424,11 @@ static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t po
         VadStatus status = vadGetStatus();
 
         Serial.printf(
-            "[MAIN:TEST] Frame=%lu rms=%u state=%u event=%u "
+            "[MAIN:TEST] Frame=%lu expectedRms=%u actualRms=%u state=%u event=%u "
             "startThreshold=%lu keepThreshold=%lu candidateFrames=%lu\n",
             (unsigned long)(k + 1),
             (unsigned)postRms[k],
+            (unsigned)status.rms,
             (unsigned)status.state,
             (unsigned)event,
             (unsigned)status.startThreshold,
