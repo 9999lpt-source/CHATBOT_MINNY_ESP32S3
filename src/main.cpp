@@ -417,7 +417,7 @@ static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t po
     // Các khung sau hiệu chuẩn
     for (size_t k = 0; k < postCount; k++)
     {
-        for (size_t i; i < audio::FRAME_SAMPLES; i++)
+        for (size_t i = 0; i < audio::FRAME_SAMPLES; i++)
             samples[i] = (uint16_t)postRms[k];
 
         VadEvent event = vadProcessFrame(samples, audio::FRAME_SAMPLES);
@@ -425,7 +425,7 @@ static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t po
 
         Serial.printf(
             "[MAIN:TEST] Frame=%lu rms=%u state=%u event=%u "
-            "startThreshold=%lu startThreshold=%lu candidateFrames=%lu\n",
+            "startThreshold=%lu keepThreshold=%lu candidateFrames=%lu\n",
             (unsigned long)(k + 1),
             (unsigned)postRms[k],
             (unsigned)status.state,

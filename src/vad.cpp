@@ -149,7 +149,7 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
     // Trạng thái phát hiện giọng nói
     if (currentState == VadState::Candidate)
     {
-        if (currentRms < keepThreshold)
+        if (currentRms < startThreshold)
         {
             currentState = VadState::Listening;
             candidateFrames = 0;
