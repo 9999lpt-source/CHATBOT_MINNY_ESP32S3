@@ -35,6 +35,8 @@ struct VadStatus
     uint16_t rms;
     uint16_t noiseFloor;
     uint32_t calibrationFrames;
+    uint16_t startThreshold;
+    uint16_t keepThreshold;
 };
 
 void vadReset();                                               // Reset vad

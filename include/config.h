@@ -121,6 +121,12 @@ namespace audio {
 	constexpr uint32_t VAD_CALIBRATE_MS = 500;
 	constexpr uint32_t VAD_CALIBRATE_FRAMES = VAD_CALIBRATE_MS * SAMPLE_RATE / (FRAME_SAMPLES * 1000);
 	static_assert (VAD_CALIBRATE_FRAMES == 25, "Hieu chinh VAD phai gom 25 khung");
+
+	constexpr uint32_t VAD_START_RATIO = 3;		// Bắt đầu nói chia cho nền
+	constexpr uint32_t VAD_KEEP_RATIO = 2;		// Giữ nói chia cho nền
+	constexpr uint32_t VAD_START_MARGIN = 400;	// Bắt đầu nói trừ cho nền
+	constexpr uint32_t VAD_KEEP_MARGIN = 150;	// Giữ nói trừ cho nền
+	constexpr uint32_t VAD_MAX_RMS = 32768;		// RMS tối đa
 }
 
 

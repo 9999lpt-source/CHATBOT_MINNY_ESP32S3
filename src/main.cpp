@@ -50,6 +50,8 @@ VadDiagReport
     uint16_t rmsAvg;
     uint16_t noiseFloor;
     uint32_t calibrationsFrame;
+    uint16_t startThreshold;
+    uint16_t keepThreshold;
 };
 
 static QueueHandle_t vadDiagQueue = nullptr;
@@ -219,6 +221,7 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
     VadEvent event = vadProcessFrame(samples, count);
     if (event == VadEvent::InvalidFrame)
         return;
+
     VadStatus currtentVad = vadGetStatus();
 
     // Cộng dồn RMS
@@ -238,7 +241,9 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
             rmsMax,
             (uint16_t)(rmsSum / audio::VAD_DIAG_WINDOW_FRAMES),
             currtentVad.noiseFloor,
-            currtentVad.calibrationFrames
+            currtentVad.calibrationFrames,
+            currtentVad.startThreshold,
+            currtentVad.keepThreshold
         };
 
         if (vadDiagQueue == nullptr || xQueueSend(vadDiagQueue, &report, 0) != pdTRUE)
@@ -457,14 +462,17 @@ void loop()
              Serial.printf(
                 "[VAD] req=%lu window=%lu "
                 "min=%u avg=%u max=%u "
-                "noise=%lu calibrateFrame=%lu\n",
+                "noise=%lu calibrateFrame=%lu"
+                "startThreshold=%lu keepThreshold=%lu\n",
                 (unsigned long)report.request,
                 (unsigned long)report.window,
                 (unsigned)report.rmsMin,
                 (unsigned)report.rmsAvg,
                 (unsigned)report.rmsMax,
                 (unsigned long)report.noiseFloor,
-                (unsigned long)report.calibrationsFrame
+                (unsigned long)report.calibrationsFrame,
+                (unsigned long)report.startThreshold,
+                (unsigned long)report.keepThreshold
             );
         }
 

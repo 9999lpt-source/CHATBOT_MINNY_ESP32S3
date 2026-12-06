@@ -11,6 +11,9 @@ static uint16_t noiseFloor = 0;
 static uint16_t calibrationRms[audio::VAD_CALIBRATE_FRAMES] = {};
 static uint32_t calibrationsFrame = 0;
 
+static uint16_t startThreshold = 0;
+static uint16_t keepThreshold = 0;
+
 // ===== RESET VAD =====
 void vadReset()
 {
@@ -19,6 +22,8 @@ void vadReset()
     currentRms = 0;
     noiseFloor = 0;
     calibrationsFrame = 0;
+    keepThreshold = 0;
+    startThreshold = 0;
 }
 
 // ===== BẮT ĐẦU NGHE (NHẤN NÚT, CHỜ NÓI) =====
@@ -62,6 +67,30 @@ static uint16_t calculateMedianValue()
     return calibrationRms[audio::VAD_CALIBRATE_FRAMES / 2];
 }
 
+// ===== HÀM TÍNH NGƯỠNG PHÁT HIỆN VÀ GIỮ NÓI =====
+static void calculateThresholds()
+{
+    uint32_t tempsNoiseFloor = noiseFloor;
+
+    // Tính ngưỡng phát hiện giọng nói
+    uint32_t startByRatio = tempsNoiseFloor * audio::VAD_START_RATIO;
+    uint32_t startByMargin = tempsNoiseFloor * audio::VAD_START_MARGIN;
+    uint32_t start = startByRatio > startByMargin ? startByRatio : startByMargin;
+    if (start > audio::VAD_MAX_RMS)
+        start = audio::VAD_MAX_RMS;
+
+    // Tính ngưỡng giữ giọng nói
+    uint32_t keepByRatio = tempsNoiseFloor * audio::VAD_KEEP_RATIO;
+    uint32_t keepByMargin = tempsNoiseFloor * audio::VAD_KEEP_MARGIN;
+    uint32_t keep = keepByRatio > keepByMargin ? keepByRatio : keepByMargin;
+    if (keep >= start)
+        keep = start -1;
+
+    startThreshold = start;
+    keepThreshold = keep;
+
+}
+
 // ===== XỬ LÝ VAD (TÍNH RMS) =====
 VadEvent vadProcessFrame(const int16_t* samples, size_t count)
 {
@@ -85,7 +114,12 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
         if (calibrationsFrame < audio::VAD_CALIBRATE_FRAMES)
             return VadEvent::None;
         
+        // Tính trung vị
         noiseFloor = calculateMedianValue();
+
+        // Tính ngưỡng bắt đầu, giữ
+        calculateThresholds();
+
         currentState = VadState::Listening;
         return VadEvent::Calibrated;
     }
@@ -98,6 +132,14 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
 
 VadStatus vadGetStatus()
 {
-    VadStatus result = { currentState, processedFrames, currentRms, noiseFloor, calibrationsFrame};
+    VadStatus result = {
+        currentState,
+        processedFrames,
+        currentRms,
+        noiseFloor,
+        calibrationsFrame,
+        startThreshold,
+        keepThreshold
+    };
     return result;
 }
