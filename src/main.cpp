@@ -439,6 +439,7 @@ static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t po
     }
 
     // Các khung sau hiệu chuẩn
+
     for (size_t k = 0; k < postCount; k++)
     {
         for (size_t i = 0; i < audio::FRAME_SAMPLES; i++)
@@ -475,36 +476,20 @@ void setup()
     createdMicResultQueue();
     createdVadQueue();
 
-    static uint16_t test[25] = {};
-    for (size_t i = 0; i < 25; i++)
+    static uint16_t test[27] = {};
+    for (size_t i = 0; i < 27; i++)
     {
-        test[i] = 220;
+        if (i < 20)
+            test[i] = 220;
+        else if (i == 20)
+            test[i] = 700;
+        else if (i == 21)
+            test[i] = 220;
+        else
+            test[i] = 300;
     }
-
-    Serial.println("[TEST] case 1: 25 khung 220");
-    testVadCandidate(200, test, 25);
-
-    Serial.println("[TEST] case 2: 24 khung 220, 1 khung 550");
-    test[10] = 550;
-    testVadCandidate(200, test, 25);
-
-    Serial.println("[TEST] case 3: 1 Khung 700");
-    test[10] = 700;
-    testVadCandidate(200, test, 25);
-
-    Serial.println("[TEST] case 4: 5 khung 700 lien tiep");
-    for (size_t i = 10; i < 15; i++)
-    {
-        test[i] = 700;
-    }
-    testVadCandidate(200, test, 25);
-
-    Serial.println("[TEST] case 5: chua du 25 khung");
-    for (size_t i = 10; i < 15; i++)
-    {
-        test[i] = 220;
-    }
-    testVadCandidate(200, test, 20);
+    Serial.println("[TEST] B case 1: 20 khung 220, 1 khung 700, 5 khung 300");
+    testVadCandidate(200, test, 27);
 
     vadReset();
 	initMic(onMicFrame);
@@ -557,12 +542,12 @@ void loop()
         while (xQueueReceive(vadDiagQueue, &report, 0) == pdTRUE)
         {
              Serial.printf(
-                "[VAD] req=%lu frame=%lu windowFrame=%lu "
+                "[VAD] req=%lu frame=%lu window=%lu "
                 "event=%u state=%u rms=%u "
                 "min=%u avg=%u max=%u noise=%lu "
                 "start=%lu keep=%lu "
-                "candidateFrames=%lu "
-                "backgroundNoise=%lu\n",
+                "candidate=%lu "
+                "background=%lu\n",
                 (unsigned long)report.request,
                 (unsigned long)report.frame,
                 (unsigned long)report.windowFrames,
