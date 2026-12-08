@@ -475,26 +475,33 @@ void setup()
     static uint16_t test[25] = {};
     for (size_t i = 0; i < 25; i++)
     {
-        test[i] = 25;
+        test[i] = 220;
     }
 
     Serial.println("[TEST] case 1: 25 khung 220");
     testVadCandidate(200, test, 25);
 
     Serial.println("[TEST] case 2: 24 khung 220, 1 khung 550");
-    test[10] = 25;
+    test[10] = 550;
     testVadCandidate(200, test, 25);
 
     Serial.println("[TEST] case 3: 1 Khung 700");
     test[10] = 700;
     testVadCandidate(200, test, 25);
 
-    Serial.println("[TEST] case 1: 5 khung 700 lien tiep");
-    for (size_t i = 5; i < 10; i++)
+    Serial.println("[TEST] case 4: 5 khung 700 lien tiep");
+    for (size_t i = 10; i < 15; i++)
     {
         test[i] = 700;
     }
     testVadCandidate(200, test, 25);
+
+    Serial.println("[TEST] case 5: chua du 25 khung");
+    for (size_t i = 10; i < 15; i++)
+    {
+        test[i] = 220;
+    }
+    testVadCandidate(200, test, 20);
 
     vadReset();
 	initMic(onMicFrame);
