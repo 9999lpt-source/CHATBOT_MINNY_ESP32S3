@@ -243,7 +243,10 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
     if (rms < rmsMin) rmsMin = rms;
     if (rms > rmsMax) rmsMax = rms;
 
-    if (frames % vad::DIAG_WINDOW_FRAMES == 0 || event == VadEvent::SpeechStart)
+    // Gửi kết quả vào queue cho loop()
+    bool periodicReport = (frames % vad::DIAG_WINDOW_FRAMES == 0);
+    bool importantEvent = (event == VadEvent::SpeechStart || event == VadEvent::HasNewBackground);
+    if (periodicReport || importantEvent)
     {
         VadDiagReport report = {
             currentRequest,
