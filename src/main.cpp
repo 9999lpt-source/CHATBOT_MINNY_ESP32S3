@@ -56,6 +56,7 @@ VadDiagReport
     uint16_t startThreshold;
     uint16_t keepThreshold;
     uint32_t candidateFrames;
+    uint16_t backgroundNoise;
 };
 
 static QueueHandle_t vadDiagQueue = nullptr;
@@ -231,11 +232,11 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
     frames++;
     windowFrames++;
 
-    VadStatus currtentVad = vadGetStatus();
-    VadState currentVadState = currtentVad.state;
+    VadStatus currentVad = vadGetStatus();
+    VadState currentVadState = currentVad.state;
 
     // Cộng dồn RMS
-    uint16_t rms = currtentVad.rms;
+    uint16_t rms = currentVad.rms;
     rmsSum += rms;
 
     uint16_t rmsAvg = (uint16_t)(rmsSum / windowFrames);
@@ -254,10 +255,11 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
             rmsMin,
             rmsAvg,
             rmsMax,
-            currtentVad.noiseFloor,
-            currtentVad.startThreshold,
-            currtentVad.keepThreshold,
-            currtentVad.candidateFrames,
+            currentVad.noiseFloor,
+            currentVad.startThreshold,
+            currentVad.keepThreshold,
+            currentVad.candidateFrames,
+            currentVad.backgroundNoise
         };
 
         if (vadDiagQueue == nullptr || xQueueSend(vadDiagQueue, &report, 0) != pdTRUE)
@@ -441,10 +443,10 @@ static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t po
 
         VadEvent event = vadProcessFrame(samples, audio::FRAME_SAMPLES);
         VadStatus status = vadGetStatus();
-
         Serial.printf(
             "[MAIN:TEST] Frame=%lu expectedRms=%u actualRms=%u state=%u event=%u "
-            "startThreshold=%lu keepThreshold=%lu candidateFrames=%lu\n",
+            "startThreshold=%lu keepThreshold=%lu candidateFrames=%lu "
+            "backgroundNoise=%lu\n",
             (unsigned long)(k + 1),
             (unsigned)postRms[k],
             (unsigned)status.rms,
@@ -452,7 +454,8 @@ static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t po
             (unsigned)event,
             (unsigned)status.startThreshold,
             (unsigned)status.keepThreshold,
-            (unsigned long)status.candidateFrames
+            (unsigned long)status.candidateFrames,
+            (unsigned long)status.backgroundNoise
         );
     }
 }
@@ -469,13 +472,29 @@ void setup()
     createdMicResultQueue();
     createdVadQueue();
 
-    Serial.println("[TEST] Case 1: 6 khung 700");
-    const uint16_t case1[] = {700, 700, 700, 700, 700, 700};
-    testVadCandidate(200, case1, 6);
+    static uint16_t test[25] = {};
+    for (size_t i = 0; i < 25; i++)
+    {
+        test[i] = 25;
+    }
 
-    Serial.println("[TEST] Case 2: 700 -> 750 -> 300 -> 700");
-    const uint16_t case2[] = {700, 750, 300, 700};
-    testVadCandidate(200, case2, 4);
+    Serial.println("[TEST] case 1: 25 khung 220");
+    testVadCandidate(200, test, 25);
+
+    Serial.println("[TEST] case 2: 24 khung 220, 1 khung 550");
+    test[10] = 25;
+    testVadCandidate(200, test, 25);
+
+    Serial.println("[TEST] case 3: 1 Khung 700");
+    test[10] = 700;
+    testVadCandidate(200, test, 25);
+
+    Serial.println("[TEST] case 1: 5 khung 700 lien tiep");
+    for (size_t i = 5; i < 10; i++)
+    {
+        test[i] = 700;
+    }
+    testVadCandidate(200, test, 25);
 
     vadReset();
 	initMic(onMicFrame);
@@ -532,7 +551,8 @@ void loop()
                 "event=%u state=%u rms=%u "
                 "min=%u avg=%u max=%u noise=%lu "
                 "start=%lu keep=%lu "
-                "candidateFrames=%lu\n",
+                "candidateFrames=%lu "
+                "backgroundNoise=%lu\n",
                 (unsigned long)report.request,
                 (unsigned long)report.frame,
                 (unsigned long)report.windowFrames,
@@ -545,7 +565,8 @@ void loop()
                 (unsigned long)report.noiseFloor,
                 (unsigned long)report.startThreshold,
                 (unsigned long)report.keepThreshold,
-                (unsigned long)report.candidateFrames
+                (unsigned long)report.candidateFrames,
+                (unsigned long)report.backgroundNoise
             );
         }
 

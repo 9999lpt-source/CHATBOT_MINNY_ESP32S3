@@ -5,18 +5,23 @@
 // ===== CÁC BIẾN NỘI BỘ ===== 
 static VadState currentState = VadState::Idle;
 static uint32_t processedFrames = 0;
-static uint16_t currentRms = 0;
+static uint16_t currentRms = 0; 
 
 // hiệu chỉnh
 static uint16_t noiseFloor = 0;                             // Nền
 static uint16_t calibrationRms[vad::CALIBRATE_FRAMES] = {}; // Mảng chứa 25 khung hiệu chỉnh
 static uint32_t calibrationsFrame = 0;                      // Bộ đếm khung hiệu chỉnh
 
-
 static uint16_t startThreshold = 0;
 static uint16_t keepThreshold = 0;
 
 static uint32_t candidateFrames = 0;
+
+// Nền động sau hiệu chỉnh
+static uint16_t backgroundRms[vad::CALIBRATE_FRAMES] = {};  // Mảng chứ 25 khung nền động
+static uint32_t backgroundFrames = 0;                       // Bộ đếm mẫu nền động
+static uint16_t backgroundNoise = 0;                        // Trung vị nền động
+
 
 // ===== RESET VAD =====
 void vadReset()
@@ -29,6 +34,8 @@ void vadReset()
     keepThreshold = 0;
     startThreshold = 0;
     candidateFrames = 0;
+    backgroundFrames = 0; 
+    backgroundNoise = 0;
 }
 
 // ===== BẮT ĐẦU NGHE (NHẤN NÚT, CHỜ NÓI) =====
@@ -42,6 +49,8 @@ void vadStartCalibration()
     keepThreshold = 0;
     startThreshold = 0;
     candidateFrames = 0;
+    backgroundFrames = 0; 
+    backgroundNoise = 0;
 }
 
 // ===== TÍNH RMS =====
@@ -59,20 +68,20 @@ static void calculateRmsValue(const int16_t* samples, size_t count)
 }
 
 // ===== TÍNH TRUNG VỊ =====
-static uint16_t calculateMedianValue()
+static uint16_t calculateMedianValue(uint16_t *array, uint32_t count)
 {
-    for (size_t i = 1; i < vad::CALIBRATE_FRAMES; i++)
+    for (size_t i = 1; i < count; i++)
     {
-        uint16_t rms = calibrationRms[i];
+        uint16_t rms = array[i];
         size_t j = i;
-        while (j > 0 && calibrationRms[j - 1] > rms)
+        while (j > 0 && array[j - 1] > rms)
         {
-            calibrationRms[j] = calibrationRms[j - 1];
+            array[j] = array[j - 1];
             j--;
         }
-        calibrationRms[j] = rms;
+        array[j] = rms;
     }
-    return calibrationRms[vad::CALIBRATE_FRAMES / 2];
+    return array[count / 2];
 }
 
 // ===== HÀM TÍNH NGƯỠNG PHÁT HIỆN VÀ GIỮ NÓI =====
@@ -99,6 +108,29 @@ static void calculateThresholds()
 
 }
 
+// ===== THU THẬP NỀN ĐÔNG =====
+static VadEvent collectBackgroundRms()
+{
+    if (currentState != VadState::Listening)
+        return VadEvent::None;
+    
+    if (currentRms >= startThreshold)
+        return VadEvent::None;
+    
+    if (backgroundFrames >= vad::CALIBRATE_FRAMES)
+        return VadEvent::None;
+        
+    backgroundRms[backgroundFrames] = currentRms;
+    backgroundFrames++;
+
+    if (backgroundFrames < vad::CALIBRATE_FRAMES)
+        return VadEvent::None;
+
+    backgroundNoise = calculateMedianValue(backgroundRms, vad::CALIBRATE_FRAMES);
+    backgroundFrames = 0;
+    return VadEvent::HasNewBackground;
+}
+
 // ===== XỬ LÝ VAD (TÍNH RMS) =====
 VadEvent vadProcessFrame(const int16_t* samples, size_t count)
 {
@@ -123,7 +155,7 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
             return VadEvent::None;
         
         // Tính trung vị
-        noiseFloor = calculateMedianValue();
+        noiseFloor = calculateMedianValue(calibrationRms, vad::CALIBRATE_FRAMES);
 
         // Tính ngưỡng bắt đầu, giữ
         calculateThresholds();
@@ -143,7 +175,10 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
             currentState = VadState::Candidate;
             candidateFrames = 1;
         }
-        return VadEvent::None;
+
+        // Thu thập nền động
+        VadEvent background = collectBackgroundRms();
+        return background;
     }
 
     // Trạng thái phát hiện giọng nói
@@ -161,6 +196,7 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
         if (candidateFrames >= vad::CONFIRM_FRAMES)
         {
             currentState = VadState::Speaking;
+            backgroundFrames = 0;
             return VadEvent::SpeechStart;
         }
 
@@ -179,7 +215,8 @@ VadStatus vadGetStatus()
         noiseFloor,
         startThreshold,
         keepThreshold,
-        candidateFrames
+        candidateFrames,
+        backgroundNoise
     };
     return result;
 }

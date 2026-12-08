@@ -7,24 +7,25 @@
 // Trạng thái Vad
 enum class VadState : uint8_t
 {
-    Idle,       // Chờ nhấn nút
-    Calibrating,// Hiệu chỉnh nền
-    Listening,  // Chờ nói
-    Candidate,  // Có tín hiệu, xác minh đang nói
-    Speaking    // Đang nói
+    Idle,       // 0. Chờ nhấn nút
+    Calibrating,// 1. Hiệu chỉnh nền
+    Listening,  // 2. Chờ nói
+    Candidate,  // 3. Có tín hiệu, xác minh đang nói
+    Speaking    // 4. Đang nói
 };
 
 // Sự kiện vad
 enum class VadEvent : uint8_t
 {
-    None,           // Không có sự kiện
-    SpeechStart,    // Bắt dầu nói
-    SpeechEnd,      // Kết thúc lời nói hợp lệ
-    NoSpeech,       // Chờ nhưng không nói
-    MaxDuration,    // Đạt giới hạn nói tối đa
-    Rejected,       // Tiếng nói không đạt điều kiện
-    InvalidFrame,   // Khung âm thanh không đúng
-    Calibrated,          // Hiệu chỉnh hoàn tất
+    None,               // 0. Không có sự kiện
+    SpeechStart,        // 1. Bắt dầu nói
+    SpeechEnd,          // 2. Kết thúc lời nói hợp lệ
+    NoSpeech,           // 3. Chờ nhưng không nói
+    MaxDuration,        // 4. Đạt giới hạn nói tối đa
+    Rejected,           // 5. Tiếng nói không đạt điều kiện
+    InvalidFrame,       // 6. Khung âm thanh không đúng
+    Calibrated,         // 7. Hiệu chỉnh hoàn tất
+    HasNewBackground    // 8. Có nền động mới
 };
 
 // Cấu trúc vad
@@ -37,6 +38,7 @@ struct VadStatus
     uint16_t startThreshold;
     uint16_t keepThreshold;
     uint32_t candidateFrames;
+    uint16_t backgroundNoise;
 };
 
 void vadReset();                                               // Reset vad
