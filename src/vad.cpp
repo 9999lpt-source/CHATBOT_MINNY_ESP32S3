@@ -142,9 +142,9 @@ static void updateNoiseFloor(VadEvent background)
 
     // ép kiểu trước khi trừ
     int32_t currentBackground = static_cast<int32_t>(backgroundNoise);
-    int32_t cureentNoiseFloor = static_cast<int32_t>(noiseFloor);
+    int32_t currentNoiseFloor = static_cast<int32_t>(noiseFloor);
     
-    int32_t delta = currentBackground - cureentNoiseFloor;
+    int32_t delta = currentBackground - currentNoiseFloor;
     int32_t step = delta / vad::NOISE_SMOOTH_DIVISOR;
 
     // giới hạn mức thay đổi nền động
