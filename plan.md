@@ -160,6 +160,7 @@ Chốt tạm thời 2026-12-08:
 - RMS chỉ đo năng lượng, không chứng minh đó là tiếng nói; 5 khung Candidate lọc xung nhiễu ngắn nhưng không phân biệt hoàn toàn gió/giọng.
 - `noiseFloor` và ngưỡng phải xuất phát cùng miền tín hiệu với RMS dùng so sánh (nếu có high-pass cho VAD thì hiệu chuẩn cũng phải dùng tín hiệu được lọc).
 - Theo kinh nghiệm mới, tối ưu quá sớm cũng là một rủi ro tiến độ. Chốt đạt khi bằng chứng đủ, ghi nợ rõ và chuyển bước.
+- **C++ signed/unsigned trong phép chia:** Biến `delta` kiểu `int32_t` âm có thể bị chuyển sang số không dấu khi chia cho hằng `uint32_t`, khiến kết quả sai dù phép trừ trước đó đúng. Đã gặp trong `updateNoiseFloor()`: nền 200, nền đo 120 lẽ ra giảm về 190 nhưng lại tăng lên 232. Sửa `NOISE_SMOOTH_DIVISOR` và `NOISE_MAX_STEP` thành `int32_t`; kiểm thử lại cả nhánh tăng và giảm. Khi tính toán có khả năng âm, kiểm tra **kiểu của mọi toán hạng**, không chỉ kiểu biến nhận kết quả.
 
 ## 10. BÀN GIAO KHI MỞ CHAT MỚI
 1. Đọc chính plan.txt này và bản code mới nhất trên GitHub (đặc biệt main.cpp, vad.cpp, vad.h, config.h, micCapture, wsClient; server session/main/protocol/config khi bước liên quan). Không dựa vào tên API từ trí nhớ.
