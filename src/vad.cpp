@@ -147,12 +147,11 @@ static void updateNoiseFloor(VadEvent background)
     int32_t delta = currentBackground - cureentNoiseFloor;
     int32_t step = delta / vad::NOISE_SMOOTH_DIVISOR;
 
-    // giới hạn mức thay đổi nền
-    int32_t maxStep = static_cast<int32_t>(vad::NOISE_MAX_STEP);
-    if (step < -maxStep)
-        step = -maxStep;
-    else if (step > maxStep)
-        step = maxStep;
+    // giới hạn mức thay đổi nền động
+    if (step < -vad::NOISE_MAX_STEP)
+        step = -vad::NOISE_MAX_STEP;
+    else if (step > vad::NOISE_MAX_STEP)
+        step = vad::NOISE_MAX_STEP;
     else if (step == 0)
         return;
 

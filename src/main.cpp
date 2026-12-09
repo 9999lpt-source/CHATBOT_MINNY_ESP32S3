@@ -494,7 +494,7 @@ void setup()
     {
         test[i] = 800;
     }
-    testVadCandidate(200, test, 25);
+    testVadCandidate(300, test, 25);
 
     Serial.println("[TEST] case 3: background 120");
     for (size_t i = 0; i < 25; i++)
