@@ -136,6 +136,9 @@ namespace vad
 	constexpr uint32_t START_MARGIN = 400;	// Bắt đầu nói trừ cho nền
 	constexpr uint32_t KEEP_MARGIN = 150;	// Giữ nói trừ cho nền
 	constexpr uint32_t MAX_RMS = 32768;		// RMS tối đa
+
+	constexpr uint32_t NOISE_SMOOTH_DIVISOR = 8;	// Bộ chia làm mịn tiếng ồn
+	constexpr uint32_t NOISE_MAX_STEP = 32;			// Giới hạn mỗi lần thay dổi nền động
 }
 
 

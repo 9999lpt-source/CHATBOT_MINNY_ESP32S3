@@ -64,8 +64,17 @@ Tiêu chuẩn MVP: có một vòng hội thoại thật, ổn định trong đi�
 - Server theo Session, turn tăng, loại bỏ lượt cũ, hủy/close sạch; không gộp audio giữa các lượt. Firmware lọc phản hồi turn cũ.
 - Mức tham chiếu trong bản gốc: MAX_AUDIO_BYTES=640000 (~20 s), firmware max lời nói 15 s; NO_FRAME_TIMEOUT_S=6; TURN_TIMEOUT_S=25; StreamBuffer 160 KB ~5,12 s tại 32 KB/s. Khi triển khai xác nhận lại giá trị hiện hành ở hai đầu.
 
-## 5. TIẾN ĐỘ THỰC TẾ — 2026-12-08
-Ký hiệu: [x] đã có bằng chứng, [~] đang làm hoặc chưa đủ bằng chứng, [ ] chưa làm.
+## 5. TIẾN ĐỘ THỰC TẾ
+[x] 4c-2c-4a: Thu thập 25 RMS nền hợp lệ trong Listening,
+tính median backgroundNoise, phát HasNewBackground=8.
+Đã qua 7 kịch bản PCM (5 bài cơ bản và 2 bài bổ sung)
+và 9 phiên INMP441:
+- 3 phiên yên tĩnh: không SpeechStart giả.
+- 3 phiên bật quạt, mic ngoài luồng gió: không SpeechStart giả.
+- 3 phiên nói nhỏ: phát SpeechStart thành công.
+- Sự kiện HasNewBackground gửi đúng qua queue, kể cả giữa cửa sổ.
+- noiseFloor/startThreshold/keepThreshold chưa bị thay đổi.
+Nghiệm thu: 2026-12-09.
 
 ### Chặng 1 — Nền server [x]
 Config, protocol, FastAPI main, thử endpoint: hoàn thành theo bản bàn giao gốc.
@@ -116,11 +125,10 @@ MAX98357A/I2S_NUM_0 TX; ring buffer PSRAM ~256 KB; pre-buffer ~300 ms; volume bi
 Ghim requirements; dựng môi trường sạch; Render, TLS 443/SSL và timeout cold-start; biến môi trường chứa secrets; tắt SAVE_WAV và tránh lưu dữ liệu giọng nói không cần; kiểm tra heartbeat qua proxy, stack qua TLS, mất mạng, lượt dồn, hồi phục. Docker/ADPCM chỉ khi có lý do kỹ thuật.
 
 ## 6. MỐC GẦN NHẤT VÀ ĐIỀU KIỆN CHUYỂN BƯỚC
-**Đang thực hiện: 4c-2c-4a.**
-- ĐÃ ĐẠT: 25×220 → backgroundNoise=220, event=8 tại khung 25; 24×220 + 550 → median 220; 1×700 đưa VAD sang Candidate nên không hoàn thành đủ 25 mẫu nền; 5×700 → SpeechStart không học nền; 20 mẫu → chưa phát báo cáo nền.
-- VIỆC CÒN LÀM: main.cpp thêm `event == VadEvent::HasNewBackground` vào điều kiện đưa VadDiagReport vào queue (cùng báo cáo 25 khung và SpeechStart); vẫn chỉ reset thống kê theo cửa sổ 25 khung. Chạy micro thật vài phiên nền ổn định, kiểm tra backgroundNoise cập nhật mà noiseFloor/startThreshold/keepThreshold không đổi.
-- Nên thêm tối đa 2 bài bổ sung có ích: hai đợt đủ 25 mẫu liên tiếp (220 rồi 300); Candidate ngắn xen giữa bộ đệm đang thu. Nếu đã có bằng chứng thì không kéo dài.
-- NGHIỆM THU 4c-2c-4a rồi chuyển 4c-2c-4b. Chưa thêm high-pass hoặc phức tạp hóa thuật toán nhận diện gió ở bước này.
+**Đang thực hiện: 4c-2c-4b.**
+Mục tiêu: cập nhật noiseFloor chậm từ backgroundNoise,
+giới hạn thay đổi, tính lại thresholds an toàn,
+không học nền trong Candidate/Speaking.
 
 ## 7. NỢ KỸ THUẬT / BACKLOG CÓ ĐIỂM QUAY LẠI
 [Ưu tiên trước 4d] Kiểm tra pre-roll và gửi audio_end theo đúng thứ tự; không làm mất PCM hoặc trộn turn. Xác minh 4b-3 bằng nghe file WAV và MIC_SHIFT. Đây là phụ thuộc chức năng, không được lướt qua.

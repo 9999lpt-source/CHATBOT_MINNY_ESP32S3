@@ -131,6 +131,35 @@ static VadEvent collectBackgroundRms()
     return VadEvent::HasNewBackground;
 }
 
+// ===== CẬP NHẬT NỀN ĐỘNG =====
+static void updateNoiseFloor(VadEvent background)
+{
+    if (currentState != VadState::Listening)
+        return;
+
+    if (background != VadEvent::HasNewBackground)
+        return;
+
+    // ép kiểu trước khi trừ
+    int32_t currentBackground = static_cast<int32_t>(backgroundNoise);
+    int32_t cureentNoiseFloor = static_cast<int32_t>(noiseFloor);
+    
+    int32_t delta = currentBackground - cureentNoiseFloor;
+    int32_t step = delta / vad::NOISE_SMOOTH_DIVISOR;
+
+    // giới hạn mức thay đổi nền
+    int32_t maxStep = static_cast<int32_t>(vad::NOISE_MAX_STEP);
+    if (step < -maxStep)
+        step = -maxStep;
+    else if (step > maxStep)
+        step = maxStep;
+    else if (step == 0)
+        return;
+
+    noiseFloor = noiseFloor + step;
+    calculateThresholds();
+}
+
 // ===== XỬ LÝ VAD (TÍNH RMS) =====
 VadEvent vadProcessFrame(const int16_t* samples, size_t count)
 {
@@ -178,6 +207,7 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
 
         // Thu thập nền động
         VadEvent background = collectBackgroundRms();
+        updateNoiseFloor(background);
         return background;
     }
 

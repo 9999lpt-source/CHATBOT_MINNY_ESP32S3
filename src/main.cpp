@@ -447,20 +447,24 @@ static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t po
 
         VadEvent event = vadProcessFrame(samples, audio::FRAME_SAMPLES);
         VadStatus status = vadGetStatus();
-        Serial.printf(
-            "[MAIN:TEST] Frame=%lu expectedRms=%u actualRms=%u state=%u event=%u "
-            "startThreshold=%lu keepThreshold=%lu candidateFrames=%lu "
-            "backgroundNoise=%lu\n",
-            (unsigned long)(k + 1),
-            (unsigned)postRms[k],
-            (unsigned)status.rms,
-            (unsigned)status.state,
-            (unsigned)event,
-            (unsigned)status.startThreshold,
-            (unsigned)status.keepThreshold,
-            (unsigned long)status.candidateFrames,
-            (unsigned long)status.backgroundNoise
-        );
+
+        if (k == 23 || k == 24)
+        {
+
+            Serial.printf(
+                "[MAIN:TEST] Frame=%lu noise=%lu state=%u event=%u "
+                "startThreshold=%lu keepThreshold=%lu candidateFrames=%lu "
+                "backgroundNoise=%lu\n",
+                (unsigned long)(k + 1),
+                (unsigned long)status.noiseFloor,
+                (unsigned)status.state,
+                (unsigned)event,
+                (unsigned)status.startThreshold,
+                (unsigned)status.keepThreshold,
+                (unsigned long)status.candidateFrames,
+                (unsigned long)status.backgroundNoise
+            );
+        }
     }
 }
 
@@ -476,20 +480,35 @@ void setup()
     createdMicResultQueue();
     createdVadQueue();
 
-    static uint16_t test[27] = {};
-    for (size_t i = 0; i < 27; i++)
+    static uint16_t test[25] = {};
+    
+    Serial.println("[TEST] case 1: background 280");
+    for (size_t i = 0; i < 25; i++)
     {
-        if (i < 20)
-            test[i] = 220;
-        else if (i == 20)
-            test[i] = 700;
-        else if (i == 21)
-            test[i] = 220;
-        else
-            test[i] = 300;
+        test[i] = 280;
     }
-    Serial.println("[TEST] B case 1: 20 khung 220, 1 khung 700, 5 khung 300");
-    testVadCandidate(200, test, 27);
+    testVadCandidate(200, test, 25);
+
+    Serial.println("[TEST] case 2: background 800");
+    for (size_t i = 0; i < 25; i++)
+    {
+        test[i] = 800;
+    }
+    testVadCandidate(200, test, 25);
+
+    Serial.println("[TEST] case 3: background 120");
+    for (size_t i = 0; i < 25; i++)
+    {
+        test[i] = 120;
+    }
+    testVadCandidate(200, test, 25);
+
+    Serial.println("[TEST] case 4: background 200");
+    for (size_t i = 0; i < 25; i++)
+    {
+        test[i] = 200;
+    }
+    testVadCandidate(200, test, 25);
 
     vadReset();
 	initMic(onMicFrame);
