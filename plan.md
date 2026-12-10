@@ -100,7 +100,7 @@ Nợ: bài test _clear_outbox() nhạy hơn, xem lại khi chặng 5.
 [x] 4c-2c-2: ngưỡng start=max(3N, N+400), keep=max(2N,N+150), keep<start, clamp 32768; test biên đã qua.
 [x] 4c-2c-3: Listening → Candidate xác nhận 5 khung >= startThreshold / 100 ms → Speaking, SpeechStart phát đúng một lần; test PCM và INMP441. Có hạn chế gió trực tiếp.
 [~] 4c-2c-4a: bộ đệm 25 RMS nền hợp lệ trong Listening, median mới `backgroundNoise`, sự kiện `HasNewBackground=8`. Năm bài PCM giả đạt; CHƯA chốt test micro thật với báo cáo sự kiện 8 (main.cpp phải đưa sự kiện vào queue).
-[ ] 4c-2c-4b: cập nhật noiseFloor CHẬM từ backgroundNoise đã lọc; giới hạn thay đổi và chặn học trong Candidate/Speaking; đồng bộ cập nhật threshold; thử PCM trước rồi mic thật.
+[x] 4c-2c-4b: Cập nhật noiseFloor thích nghi từ median 25 mẫu nền hợp lệ, làm mượt 1/8, giới hạn thay đổi ±32 và tính lại hai ngưỡng. Đã đạt 4 bài PCM và kiểm thử INMP441 trong môi trường yên tĩnh, quạt ngoài luồng gió, nói nhỏ và nói bình thường. Nghiệm thu có điều kiện ngày 2026-12-09: chưa bảo đảm phát hiện giọng nói nhỏ khi nền hiệu chuẩn cao.
 [ ] 4c-2c-4c: kiểm thử thích nghi nền trong vận hành mục tiêu; không đòi chống gió cực mạnh.
 [ ] 4c — Speaking/SpeechEnd: yêu cầu tối thiểu 200 ms tiếng nói đủ điều kiện; hết câu sau ~1200 ms im lặng, hysteresis keepThreshold; Rejected cho câu quá ngắn.
 [ ] 4c — NoSpeech: chờ 4 giây không cất tiếng sau hiệu chuẩn thì kết thúc lượt nghe.
@@ -138,6 +138,7 @@ không học nền trong Candidate/Speaking.
 [Chặng 6e] Timeout phản hồi đầu tiên và sau audio_end; trạng thái OLED/WS chỉ do state machine quản lý, tránh chữ lỗi cũ và các task ghi đè; chuyển turnCounter vào chatbot; tự nghe tiếp.
 [Chặng 7] TLS/Render heartbeat, cold start, stream PCM, stack, IP laptop không tĩnh/DHCP reservation, lastUserAction portal, giảm CORE_DEBUG_LEVEL; cân nhắc kiểm tra số khung mic thực nhận so với mục tiêu 50 fps.
 [Tùy chọn sau MVP] ADPCM, Docker, bộ lọc ồn nâng cao, tối ưu RMS/queue nhỏ chưa gây vấn đề; không chặn các chặng.
+[Khi nghiệm thu VAD/4d] Kiểm tra khả năng bỏ sót giọng nói nhỏ. Bài A/B: tắt cập nhật nền phát hiện 3/3, bật cập nhật nền phát hiện 2/3; tuy nhiên phiên B thất bại có startThreshold ban đầu 1305, cao hơn đáng kể so với các phiên A. Chưa đủ bằng chứng quy lỗi cho cơ chế thích nghi. Chỉ điều chỉnh hiệu chuẩn/ngưỡng nếu tiếp tục bỏ sót trong điều kiện nói bình thường hoặc ảnh hưởng trải nghiệm end-to-end.
 
 ## 8. CÁCH ĐO % TIẾN ĐỘ (NHẤT QUÁN, KHÔNG ĐỒNG NHẤT VỚI CÔNG SỨC)
 Báo cáo hai cách:
