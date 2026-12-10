@@ -491,7 +491,7 @@ void setup()
             test[i] = 610;
     }
     test[35] = 500;
-    Serial.println("[TEST] case 1: background 280");
+    Serial.println("[TEST]");
     testVadCandidate(200, test, 100);
 
     vadReset();
