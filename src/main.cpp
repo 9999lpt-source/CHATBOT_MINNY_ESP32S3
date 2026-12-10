@@ -245,7 +245,10 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
 
     // Gửi kết quả vào queue cho loop()
     bool periodicReport = (frames % vad::DIAG_WINDOW_FRAMES == 0);
-    bool importantEvent = (event == VadEvent::SpeechStart || event == VadEvent::HasNewBackground);
+    bool importantEvent = (event == VadEvent::SpeechStart
+                        ||event == VadEvent::HasNewBackground
+                        ||event == VadEvent::SpeechEnd);
+
     if (periodicReport || importantEvent)
     {
         VadDiagReport report = {
@@ -447,7 +450,7 @@ static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t po
         VadEvent event = vadProcessFrame(samples, audio::FRAME_SAMPLES);
         VadStatus status = vadGetStatus();
 
-        if (k < 10 || k > 25 && k < 35 || k == 89)
+        if (k < 6 || k >= 25 && k <= 35 || k >= 90)
         {
 
             Serial.printf(
@@ -480,16 +483,16 @@ void setup()
     createdMicResultQueue();
     createdVadQueue();
 
-    static uint16_t test[95] = {};
+    static uint16_t test[100] = {};
     
-    for (size_t i = 0; i < 95; i++)
+    for (size_t i = 0; i < 100; i++)
     {
         if (i < 5)
             test[i] = 610;
     }
     test[35] = 500;
     Serial.println("[TEST] case 1: background 280");
-    testVadCandidate(200, test, 90);
+    testVadCandidate(200, test, 100);
 
     vadReset();
 	initMic(onMicFrame);
