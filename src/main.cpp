@@ -439,7 +439,6 @@ static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t po
     }
 
     // Các khung sau hiệu chuẩn
-
     for (size_t k = 0; k < postCount; k++)
     {
         for (size_t i = 0; i < audio::FRAME_SAMPLES; i++)
@@ -448,19 +447,20 @@ static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t po
         VadEvent event = vadProcessFrame(samples, audio::FRAME_SAMPLES);
         VadStatus status = vadGetStatus();
 
-        if (k == 23 || k == 24)
+        if (k < 10 || k > 25 && k < 35 || k == 89)
         {
 
             Serial.printf(
                 "[MAIN:TEST] Frame=%lu noise=%lu state=%u event=%u "
-                "startThreshold=%lu keepThreshold=%lu candidateFrames=%lu "
-                "backgroundNoise=%lu\n",
+                "rms=%lu start=%lu keep=%lu candidateFrames=%lu "
+                "background=%lu\n",
                 (unsigned long)(k + 1),
                 (unsigned long)status.noiseFloor,
                 (unsigned)status.state,
                 (unsigned)event,
-                (unsigned)status.startThreshold,
-                (unsigned)status.keepThreshold,
+                (unsigned long)status.rms,
+                (unsigned long)status.startThreshold,
+                (unsigned long)status.keepThreshold,
                 (unsigned long)status.candidateFrames,
                 (unsigned long)status.backgroundNoise
             );
@@ -480,35 +480,16 @@ void setup()
     createdMicResultQueue();
     createdVadQueue();
 
-    static uint16_t test[25] = {};
+    static uint16_t test[95] = {};
     
+    for (size_t i = 0; i < 95; i++)
+    {
+        if (i < 5)
+            test[i] = 610;
+    }
+    test[35] = 500;
     Serial.println("[TEST] case 1: background 280");
-    for (size_t i = 0; i < 25; i++)
-    {
-        test[i] = 280;
-    }
-    testVadCandidate(200, test, 25);
-
-    Serial.println("[TEST] case 2: background 800");
-    for (size_t i = 0; i < 25; i++)
-    {
-        test[i] = 800;
-    }
-    testVadCandidate(300, test, 25);
-
-    Serial.println("[TEST] case 3: background 120");
-    for (size_t i = 0; i < 25; i++)
-    {
-        test[i] = 120;
-    }
-    testVadCandidate(200, test, 25);
-
-    Serial.println("[TEST] case 4: background 200");
-    for (size_t i = 0; i < 25; i++)
-    {
-        test[i] = 200;
-    }
-    testVadCandidate(200, test, 25);
+    testVadCandidate(200, test, 90);
 
     vadReset();
 	initMic(onMicFrame);

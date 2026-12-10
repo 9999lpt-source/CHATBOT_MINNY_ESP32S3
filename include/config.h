@@ -129,7 +129,11 @@ namespace vad
 
 	constexpr uint32_t CONFIRM_MS = 100;
 	constexpr uint32_t CONFIRM_FRAMES = CONFIRM_MS * audio::SAMPLE_RATE / (audio::FRAME_SAMPLES * 1000);
-	static_assert (CONFIRM_FRAMES == 5, "Xac nhan VAD phai gom 5 khung");
+	static_assert (CONFIRM_FRAMES == 5, "Xac nhan bat dau noi phai gom 5 khung");
+
+	constexpr uint32_t END_SILENCE_MS = 1200;
+	constexpr uint32_t END_SILENCE_FRAMES = END_SILENCE_MS * audio::SAMPLE_RATE / (audio::FRAME_SAMPLES * 1000);
+	static_assert (END_SILENCE_FRAMES == 60, "Xac nhan noi xong phai gom 60 khung");
 
 	constexpr uint32_t START_RATIO = 3;		// Nhân mức nền -> ngưỡng bắt đầu
 	constexpr uint32_t KEEP_RATIO = 2;		// Công mức nền -> ngướng duy trì
