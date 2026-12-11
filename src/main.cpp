@@ -57,6 +57,7 @@ VadDiagReport
     uint16_t keepThreshold;
     uint32_t candidateFrames;
     uint16_t backgroundNoise;
+    uint32_t silenceFrames;
 };
 
 static QueueHandle_t vadDiagQueue = nullptr;
@@ -265,7 +266,9 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
             currentVad.startThreshold,
             currentVad.keepThreshold,
             currentVad.candidateFrames,
-            currentVad.backgroundNoise
+            currentVad.backgroundNoise,
+            currentVad.silenceFrames
+
         };
 
         if (vadDiagQueue == nullptr || xQueueSend(vadDiagQueue, &report, 0) != pdTRUE)
@@ -549,8 +552,7 @@ void loop()
                 "event=%u state=%u rms=%u "
                 "min=%u avg=%u max=%u noise=%lu "
                 "start=%lu keep=%lu "
-                "candidate=%lu "
-                "background=%lu\n",
+                "candidate=%lu bg=%lu silence=%lu\n",
                 (unsigned long)report.request,
                 (unsigned long)report.frame,
                 (unsigned long)report.windowFrames,
@@ -564,7 +566,8 @@ void loop()
                 (unsigned long)report.startThreshold,
                 (unsigned long)report.keepThreshold,
                 (unsigned long)report.candidateFrames,
-                (unsigned long)report.backgroundNoise
+                (unsigned long)report.backgroundNoise,
+                (unsigned long)report.silenceFrames
             );
         }
 

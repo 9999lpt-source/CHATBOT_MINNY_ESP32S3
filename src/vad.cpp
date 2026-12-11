@@ -271,7 +271,8 @@ VadStatus vadGetStatus()
         startThreshold,
         keepThreshold,
         candidateFrames,
-        backgroundNoise
+        backgroundNoise,
+        silenceFrames,
     };
     return result;
 }
