@@ -453,13 +453,13 @@ static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t po
         VadEvent event = vadProcessFrame(samples, audio::FRAME_SAMPLES);
         VadStatus status = vadGetStatus();
 
-        if (k < 6 || k >= 25 && k <= 35 || k >= 90)
+        if (k < 6 || k > 30 && k < 40 || k > 90)
         {
 
             Serial.printf(
                 "[MAIN:TEST] Frame=%lu noise=%lu state=%u event=%u "
-                "rms=%lu start=%lu keep=%lu candidateFrames=%lu "
-                "background=%lu\n",
+                "rms=%lu start=%lu keep=%lu candidat=%lu "
+                "background=%lu silence=%lu\n",
                 (unsigned long)(k + 1),
                 (unsigned long)status.noiseFloor,
                 (unsigned)status.state,
@@ -468,7 +468,8 @@ static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t po
                 (unsigned long)status.startThreshold,
                 (unsigned long)status.keepThreshold,
                 (unsigned long)status.candidateFrames,
-                (unsigned long)status.backgroundNoise
+                (unsigned long)status.backgroundNoise,
+                (unsigned long)status.silenceFrames
             );
         }
     }
@@ -492,8 +493,13 @@ void setup()
     {
         if (i < 5)
             test[i] = 610;
+        else
+            test[i] = 200;
+        
     }
     test[35] = 500;
+    test[36] = 500;
+    test[37] = 500;
     Serial.println("[TEST]");
     testVadCandidate(200, test, 100);
 

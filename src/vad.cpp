@@ -24,6 +24,7 @@ static uint16_t backgroundNoise = 0;                        // Trung vị nền 
 
 // Bộ đếm im lặng
 static uint32_t silenceFrames = 0;  // Số khung im lặng liên tiếp
+static uint32_t keepFrames = 0;     // Bộ đếm quay lại tiếp tục nói sau khi xác nhận im lặng
 
 
 // ===== RESET VAD =====
@@ -40,6 +41,7 @@ void vadReset()
     backgroundFrames = 0; 
     backgroundNoise = 0;
     silenceFrames = 0;
+    keepFrames = 0;
 }
 
 // ===== BẮT ĐẦU NGHE (NHẤN NÚT, CHỜ NÓI) =====
@@ -56,6 +58,7 @@ void vadStartCalibration()
     backgroundFrames = 0; 
     backgroundNoise = 0;
     silenceFrames = 0;
+    keepFrames = 0;
 }
 
 // ===== TÍNH RMS =====
@@ -232,6 +235,7 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
             currentState = VadState::Speaking;
             backgroundFrames = 0;
             silenceFrames = 0;
+            keepFrames = 0;
             return VadEvent::SpeechStart;
         }
 
@@ -243,10 +247,13 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
     {
         if (currentRms >= keepThreshold)
         {
-            silenceFrames = 0;
+            keepFrames++;
+            if (keepFrames >= vad::KEEP_CONFIRM_FRAMES)
+                silenceFrames = 0;
             return VadEvent::None;
         }
 
+        keepFrames = 0;
         silenceFrames++;
 
         if (silenceFrames >= vad::END_SILENCE_FRAMES)
