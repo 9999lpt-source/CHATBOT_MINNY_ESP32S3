@@ -453,7 +453,7 @@ static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t po
         VadEvent event = vadProcessFrame(samples, audio::FRAME_SAMPLES);
         VadStatus status = vadGetStatus();
 
-        if (k < 6 || k > 30 && k < 40 || k > 90)
+        if (k < 6 || k > 30 && k < 45 || k > 90)
         {
 
             Serial.printf(
@@ -500,7 +500,9 @@ void setup()
     test[35] = 500;
     test[36] = 500;
     test[37] = 500;
-    Serial.println("[TEST]");
+    test[38] = 500;
+    test[39] = 500;
+    Serial.println("[TEST] 30*200 -> 4*500 -> 30*200");
     testVadCandidate(200, test, 100);
 
     vadReset();
