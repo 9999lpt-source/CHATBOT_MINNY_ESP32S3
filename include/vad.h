@@ -37,9 +37,10 @@ struct VadStatus
     uint16_t noiseFloor;
     uint16_t startThreshold;
     uint16_t keepThreshold;
-    uint32_t candidateFrames;
     uint16_t backgroundNoise;
+    uint32_t keepFrames;
     uint32_t silenceFrames;
+    uint32_t voicedFrames;
 };
 
 void vadReset();                                               // Reset vad

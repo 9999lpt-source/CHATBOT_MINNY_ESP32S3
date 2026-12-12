@@ -26,6 +26,9 @@ static uint16_t backgroundNoise = 0;                        // Trung vị nền 
 static uint32_t silenceFrames = 0;  // Số khung im lặng liên tiếp
 static uint32_t keepFrames = 0;     // Bộ đếm quay lại tiếp tục nói sau khi xác nhận im lặng
 
+// Số khung hợp lệ trong lượt
+static uint32_t voicedFrames = 0;   // Số khung hợp lệ trong lượt
+
 
 // ===== RESET VAD =====
 void vadReset()
@@ -42,6 +45,7 @@ void vadReset()
     backgroundNoise = 0;
     silenceFrames = 0;
     keepFrames = 0;
+    voicedFrames = 0;
 }
 
 // ===== BẮT ĐẦU NGHE (NHẤN NÚT, CHỜ NÓI) =====
@@ -59,6 +63,7 @@ void vadStartCalibration()
     backgroundNoise = 0;
     silenceFrames = 0;
     keepFrames = 0;
+    voicedFrames = 0;
 }
 
 // ===== TÍNH RMS =====
@@ -236,6 +241,7 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
             backgroundFrames = 0;
             silenceFrames = 0;
             keepFrames = 0;
+            voicedFrames = candidateFrames;
             return VadEvent::SpeechStart;
         }
 
@@ -248,8 +254,16 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
         if (currentRms >= keepThreshold)
         {
             keepFrames++;
+
+            if (keepFrames == vad::KEEP_CONFIRM_FRAMES)
+                voicedFrames += keepFrames;
+
+            if ( keepFrames > vad::KEEP_CONFIRM_FRAMES)
+                voicedFrames++;
+
             if (keepFrames >= vad::KEEP_CONFIRM_FRAMES)
                 silenceFrames = 0;
+
             return VadEvent::None;
         }
 
@@ -259,6 +273,10 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
         if (silenceFrames >= vad::END_SILENCE_FRAMES)
         {
             currentState = VadState::Idle;
+
+            if (voicedFrames < vad::MIN_SPEECH_FRAMES)
+                return VadEvent::Rejected;
+
             return VadEvent::SpeechEnd;
         }
 
@@ -277,9 +295,10 @@ VadStatus vadGetStatus()
         noiseFloor,
         startThreshold,
         keepThreshold,
-        candidateFrames,
         backgroundNoise,
+        keepFrames,
         silenceFrames,
+        voicedFrames,
     };
     return result;
 }

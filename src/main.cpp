@@ -55,9 +55,11 @@ VadDiagReport
     uint16_t noiseFloor;
     uint16_t startThreshold;
     uint16_t keepThreshold;
-    uint32_t candidateFrames;
     uint16_t backgroundNoise;
+    uint32_t keepFrames;
     uint32_t silenceFrames;
+    uint32_t voicedFrames;
+
 };
 
 static QueueHandle_t vadDiagQueue = nullptr;
@@ -248,7 +250,8 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
     bool periodicReport = (frames % vad::DIAG_WINDOW_FRAMES == 0);
     bool importantEvent = (event == VadEvent::SpeechStart
                         ||event == VadEvent::HasNewBackground
-                        ||event == VadEvent::SpeechEnd);
+                        ||event == VadEvent::SpeechEnd
+                        ||event == VadEvent::Rejected);
 
     if (periodicReport || importantEvent)
     {
@@ -265,10 +268,10 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
             currentVad.noiseFloor,
             currentVad.startThreshold,
             currentVad.keepThreshold,
-            currentVad.candidateFrames,
             currentVad.backgroundNoise,
-            currentVad.silenceFrames
-
+            currentVad.keepFrames,
+            currentVad.silenceFrames,
+            currentVad.voicedFrames
         };
 
         if (vadDiagQueue == nullptr || xQueueSend(vadDiagQueue, &report, 0) != pdTRUE)
@@ -434,7 +437,7 @@ static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t po
     vadStartCalibration();
 
 
-    // 25 KHUNG HIỆU CHUẨN
+    // 25 Khung hiệu chuẩn
     for (uint32_t frame = 0; frame < vad::CALIBRATE_FRAMES; frame++)
     {
         for (size_t i = 0; i < audio::FRAME_SAMPLES; i++)
@@ -444,7 +447,17 @@ static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t po
         vadProcessFrame(samples, audio::FRAME_SAMPLES);
     }
 
-    // Các khung sau hiệu chuẩn
+    // 5 khung kích hoạt SpeechStart
+    for (uint32_t frame = 0; frame < vad::CONFIRM_FRAMES; frame++)
+    {
+        for (size_t i = 0; i < audio::FRAME_SAMPLES; i++)
+        {
+            samples[i] = 610;
+        }
+        vadProcessFrame(samples, audio::FRAME_SAMPLES);
+    }
+
+    // Các còn lại
     for (size_t k = 0; k < postCount; k++)
     {
         for (size_t i = 0; i < audio::FRAME_SAMPLES; i++)
@@ -453,23 +466,24 @@ static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t po
         VadEvent event = vadProcessFrame(samples, audio::FRAME_SAMPLES);
         VadStatus status = vadGetStatus();
 
-        if (k < 6 || k > 30 && k < 45 || k > 90)
+        if (true)
         {
 
             Serial.printf(
                 "[MAIN:TEST] Frame=%lu noise=%lu state=%u event=%u "
-                "rms=%lu start=%lu keep=%lu candidat=%lu "
-                "background=%lu silence=%lu\n",
-                (unsigned long)(k + 1),
+                "rms=%lu start=%lu keep=%lu bg=%lu "
+                "keepFrames=%lu silence=%lu voiced=%lu\n",
+                (unsigned long)(k + 6),
                 (unsigned long)status.noiseFloor,
                 (unsigned)status.state,
                 (unsigned)event,
                 (unsigned long)status.rms,
                 (unsigned long)status.startThreshold,
                 (unsigned long)status.keepThreshold,
-                (unsigned long)status.candidateFrames,
                 (unsigned long)status.backgroundNoise,
-                (unsigned long)status.silenceFrames
+                (unsigned long)status.keepFrames,
+                (unsigned long)status.silenceFrames,
+                (unsigned long)status.voicedFrames
             );
         }
     }
@@ -487,23 +501,18 @@ void setup()
     createdMicResultQueue();
     createdVadQueue();
 
-    static uint16_t test[100] = {};
+    static uint16_t test[67] = {};
     
-    for (size_t i = 0; i < 100; i++)
+    for (size_t i = 0; i < 67; i++)
     {
-        if (i < 5)
-            test[i] = 610;
+        if (i < 7)
+            test[i] = 500;
         else
             test[i] = 200;
-        
     }
-    test[35] = 500;
-    test[36] = 500;
-    test[37] = 500;
-    test[38] = 500;
-    test[39] = 500;
-    Serial.println("[TEST] 30*200 -> 4*500 -> 30*200");
-    testVadCandidate(200, test, 100);
+    test[3] = 200;
+    Serial.println("[TEST] 60 x 200");
+    testVadCandidate(200, test, 67);
 
     vadReset();
 	initMic(onMicFrame);
@@ -559,8 +568,8 @@ void loop()
                 "[VAD] req=%lu frame=%lu window=%lu "
                 "event=%u state=%u rms=%u "
                 "min=%u avg=%u max=%u noise=%lu "
-                "start=%lu keep=%lu "
-                "candidate=%lu bg=%lu silence=%lu\n",
+                "start=%lu keep=%lu bg=%lu "
+                "keepFrames=%lu silence=%lu voiced=%lu\n",
                 (unsigned long)report.request,
                 (unsigned long)report.frame,
                 (unsigned long)report.windowFrames,
@@ -573,9 +582,10 @@ void loop()
                 (unsigned long)report.noiseFloor,
                 (unsigned long)report.startThreshold,
                 (unsigned long)report.keepThreshold,
-                (unsigned long)report.candidateFrames,
                 (unsigned long)report.backgroundNoise,
-                (unsigned long)report.silenceFrames
+                (unsigned long)report.keepFrames,
+                (unsigned long)report.silenceFrames,
+                (unsigned long)report.voicedFrames
             );
         }
 
