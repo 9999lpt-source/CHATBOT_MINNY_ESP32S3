@@ -23,11 +23,14 @@ static uint32_t backgroundFrames = 0;                       // Bộ đếm mẫu
 static uint16_t backgroundNoise = 0;                        // Trung vị nền động
 
 // Bộ đếm im lặng
-static uint32_t silenceFrames = 0;  // Số khung im lặng liên tiếp
+static uint32_t silenceFrames = 0;  // Số khung im lặng
 static uint32_t keepFrames = 0;     // Bộ đếm quay lại tiếp tục nói sau khi xác nhận im lặng
 
 // Số khung hợp lệ trong lượt
-static uint32_t voicedFrames = 0;   // Số khung hợp lệ trong lượt
+static uint32_t voicedFrames = 0;
+
+// Số khung tối da trong 1 lượt
+static uint32_t speechFrames = 0;
 
 
 // ===== RESET VAD =====
@@ -46,6 +49,7 @@ void vadReset()
     silenceFrames = 0;
     keepFrames = 0;
     voicedFrames = 0;
+    speechFrames = 0;
 }
 
 // ===== BẮT ĐẦU NGHE (NHẤN NÚT, CHỜ NÓI) =====
@@ -64,6 +68,7 @@ void vadStartCalibration()
     silenceFrames = 0;
     keepFrames = 0;
     voicedFrames = 0;
+    speechFrames = 0;
 }
 
 // ===== TÍNH RMS =====
