@@ -1,7 +1,8 @@
 # CHAT_BOT MINNY — KẾ HOẠCH, BẢN BÀN GIAO VÀ TIÊU CHÍ NGHIỆM THU
-Cập nhật: 2026-12-08
-Nguồn đối chiếu: plan.txt trên hai repo, firmware main.cpp/vad.cpp/vad.h/config.h, log và kết quả thử nghiệm đã trao đổi.
-Trạng thái: đang ở chặng 4c, bước 4c-2c-4a (quan sát nền động); không còn hạn chót 20/12.
+Cập nhật: 2026-12-13
+Trạng thái: Đã hoàn thành cụm 4c-2d
+(điều kiện kết thúc VAD), nghiệm thu có điều kiện.
+Tiếp theo: Pre-roll 300 ms.
 
 > NGUYÊN TẮC XUYÊN SUỐT
 > “Hiểu đủ sâu để làm đúng. Kiểm thử đủ chắc để tin tưởng. Hoàn thành đủ tốt để đi tiếp.”
@@ -65,16 +66,6 @@ Tiêu chuẩn MVP: có một vòng hội thoại thật, ổn định trong đi�
 - Mức tham chiếu trong bản gốc: MAX_AUDIO_BYTES=640000 (~20 s), firmware max lời nói 15 s; NO_FRAME_TIMEOUT_S=6; TURN_TIMEOUT_S=25; StreamBuffer 160 KB ~5,12 s tại 32 KB/s. Khi triển khai xác nhận lại giá trị hiện hành ở hai đầu.
 
 ## 5. TIẾN ĐỘ THỰC TẾ
-[x] 4c-2c-4a: Thu thập 25 RMS nền hợp lệ trong Listening,
-tính median backgroundNoise, phát HasNewBackground=8.
-Đã qua 7 kịch bản PCM (5 bài cơ bản và 2 bài bổ sung)
-và 9 phiên INMP441:
-- 3 phiên yên tĩnh: không SpeechStart giả.
-- 3 phiên bật quạt, mic ngoài luồng gió: không SpeechStart giả.
-- 3 phiên nói nhỏ: phát SpeechStart thành công.
-- Sự kiện HasNewBackground gửi đúng qua queue, kể cả giữa cửa sổ.
-- noiseFloor/startThreshold/keepThreshold chưa bị thay đổi.
-Nghiệm thu: 2026-12-09.
 
 ### Chặng 1 — Nền server [x]
 Config, protocol, FastAPI main, thử endpoint: hoàn thành theo bản bàn giao gốc.
@@ -99,12 +90,56 @@ Nợ: bài test _clear_outbox() nhạy hơn, xem lại khi chặng 5.
 [x] 4c-2c-1: hiệu chuẩn 25 khung / 500 ms, lấy median nền; Calibrated phát một lần.
 [x] 4c-2c-2: ngưỡng start=max(3N, N+400), keep=max(2N,N+150), keep<start, clamp 32768; test biên đã qua.
 [x] 4c-2c-3: Listening → Candidate xác nhận 5 khung >= startThreshold / 100 ms → Speaking, SpeechStart phát đúng một lần; test PCM và INMP441. Có hạn chế gió trực tiếp.
-[~] 4c-2c-4a: bộ đệm 25 RMS nền hợp lệ trong Listening, median mới `backgroundNoise`, sự kiện `HasNewBackground=8`. Năm bài PCM giả đạt; CHƯA chốt test micro thật với báo cáo sự kiện 8 (main.cpp phải đưa sự kiện vào queue).
+[x] 4c-2c-4a: Thu thập 25 RMS nền hợp lệ trong Listening,
+tính median backgroundNoise, phát HasNewBackground=8.
+Đã qua 7 kịch bản PCM (5 bài cơ bản và 2 bài bổ sung)
+và 9 phiên INMP441:
+- 3 phiên yên tĩnh: không SpeechStart giả.
+- 3 phiên bật quạt, mic ngoài luồng gió: không SpeechStart giả.
+- 3 phiên nói nhỏ: phát SpeechStart thành công.
+- Sự kiện HasNewBackground gửi đúng qua queue, kể cả giữa cửa sổ.
+- noiseFloor/startThreshold/keepThreshold chưa bị thay đổi.
+Nghiệm thu: 2026-12-09.
 [x] 4c-2c-4b: Cập nhật noiseFloor thích nghi từ median 25 mẫu nền hợp lệ, làm mượt 1/8, giới hạn thay đổi ±32 và tính lại hai ngưỡng. Đã đạt 4 bài PCM và kiểm thử INMP441 trong môi trường yên tĩnh, quạt ngoài luồng gió, nói nhỏ và nói bình thường. Nghiệm thu có điều kiện ngày 2026-12-09: chưa bảo đảm phát hiện giọng nói nhỏ khi nền hiệu chuẩn cao.
 [ ] 4c-2c-4c: kiểm thử thích nghi nền trong vận hành mục tiêu; không đòi chống gió cực mạnh.
-[ ] 4c — Speaking/SpeechEnd: yêu cầu tối thiểu 200 ms tiếng nói đủ điều kiện; hết câu sau ~1200 ms im lặng, hysteresis keepThreshold; Rejected cho câu quá ngắn.
-[ ] 4c — NoSpeech: chờ 4 giây không cất tiếng sau hiệu chuẩn thì kết thúc lượt nghe.
-[ ] 4c — MaxDuration: tối đa 15 giây, dừng an toàn đúng một lần.
+[x] 4c-2d-1: Speaking/SpeechEnd.
+- 60 khung im lặng tích lũy / 1200 ms.
+- Xác nhận nói tiếp bằng 5 khung liên tiếp
+  vượt keepThreshold.
+- Chuỗi chưa xác nhận chỉ tạm giữ silenceFrames.
+- PCM đạt; đợt micro thật nghiệm thu A/B/C đạt 10/10.
+- Đạt có điều kiện: nhiễu có thể trì hoãn
+  hoặc gây kết thúc câu không đúng mong muốn.
+
+[x] 4c-2d-2: Minimum Speech.
+- Tối thiểu 10 khung được xác nhận / 200 ms.
+- Tính cả 5 khung Candidate đã xác nhận.
+- Không cộng dồn các chuỗi keep chưa xác nhận.
+- PCM 5/5 đạt; nói bình thường 4/4 đạt.
+- Đã quan sát 3 sự kiện Rejected trên micro thật.
+
+[x] 4c-2d-3: MaxDuration.
+- Tối đa 750 khung / 15 giây, gồm cả im lặng.
+- Ưu tiên SpeechEnd nếu đồng thời đủ điều kiện.
+- Kiểm tra voicedFrames trước khi chấp nhận lượt.
+- PCM 4/4 case khả thi đạt.
+- Chứng minh Rejected tại 750 khung bất khả thi
+  với cấu hình hiện tại; giữ kiểm tra phòng vệ.
+- Micro thật: 3 phiên MaxDuration đúng 750 khung.
+
+[x] 4c-2d-4: NoSpeech.
+- Tận dụng processedFrames, không thêm bộ đếm.
+- Timeout 200 khung / 4 giây sau hiệu chuẩn.
+- Áp dụng cho Listening và Candidate.
+- Ưu tiên NoSpeech tại ranh giới timeout.
+- PCM 5/5 đạt.
+- Micro thật: 6 phiên NoSpeech đúng mốc,
+  5 phiên Speaking không bị timeout.
+- Hai phiên nhận nhầm tiếng ồn, ghi nợ kỹ thuật.
+
+Nghiệm thu cụm 4c-2d: 2026-12-13.
+Trạng thái: Đạt có điều kiện.
+
 [ ] 4c — Pre-roll: đệm 300 ms PCM GỐC, không mất đầu từ; kiểm tra thứ tự/lượng khung, reset khi đổi phiên.
 [ ] 4c — Nghiệm thu VAD tích hợp riêng (log/queue/INMP441): khởi đầu, kết thúc, timeout, lời quá ngắn, không phát sự kiện lặp, không ảnh hưởng 50 fps.
 
@@ -125,20 +160,53 @@ MAX98357A/I2S_NUM_0 TX; ring buffer PSRAM ~256 KB; pre-buffer ~300 ms; volume bi
 Ghim requirements; dựng môi trường sạch; Render, TLS 443/SSL và timeout cold-start; biến môi trường chứa secrets; tắt SAVE_WAV và tránh lưu dữ liệu giọng nói không cần; kiểm tra heartbeat qua proxy, stack qua TLS, mất mạng, lượt dồn, hồi phục. Docker/ADPCM chỉ khi có lý do kỹ thuật.
 
 ## 6. MỐC GẦN NHẤT VÀ ĐIỀU KIỆN CHUYỂN BƯỚC
-**Đang thực hiện: 4c-2c-4b.**
-Mục tiêu: cập nhật noiseFloor chậm từ backgroundNoise,
-giới hạn thay đổi, tính lại thresholds an toàn,
-không học nền trong Candidate/Speaking.
+**Đang thực hiện: 4c — Pre-roll 300 ms.**
+
+Đã hoàn thành các điều kiện bắt đầu, duy trì
+và kết thúc lượt nói của VAD.
+
+Mục tiêu tiếp theo:
+- Lưu 300 ms PCM gốc trước SpeechStart.
+- Không mất hoặc lặp khung âm thanh.
+- Đảm bảo thứ tự PCM từ cũ đến mới.
+- Reset bộ đệm đúng khi thay đổi phiên.
+- Không cấp phát động hoặc blocking Mic_Task.
 
 ## 7. NỢ KỸ THUẬT / BACKLOG CÓ ĐIỂM QUAY LẠI
 [Ưu tiên trước 4d] Kiểm tra pre-roll và gửi audio_end theo đúng thứ tự; không làm mất PCM hoặc trộn turn. Xác minh 4b-3 bằng nghe file WAV và MIC_SHIFT. Đây là phụ thuộc chức năng, không được lướt qua.
+
 [Ưu tiên khi hoàn thiện VAD] Việc thu 25 mẫu nền hợp lệ có thể kéo dài nếu Candidate xuất hiện liên tục; mẫu cũ có thể không còn đại diện. Ghi nhận, chỉ thêm cơ chế hết hạn/cửa sổ trượt nếu thử thực tế cho thấy ảnh hưởng.
+
 [Ưu tiên điều kiện lắp đặt] Gió quạt thổi TRỰC TIẾP vào INMP441 có thể làm noiseFloor lên 4708–9510 và miss SpeechStart; cũng có lần gây SpeechStart giả. Đưa micro ra gần như ngoài luồng gió trực tiếp đã cải thiện rõ rệt; KHÔNG gọi đó là kết quả thử nghiệm mút chắn gió. Vị trí lắp đặt tránh gió trực tiếp là yêu cầu thực tế cho MVP. Nếu vẫn lỗi trong vị trí sử dụng, cân nhắc bố trí lại micro, foam phù hợp hoặc thử high-pass VAD độc lập với PCM STT và test đối chứng.
+
 [Chặng 5] _clear_outbox() test nhạy hơn trong điều kiện có audio PCM trong queue; kiểm tra độ trễ/underrun loa.
+
 [Chặng 6e] Timeout phản hồi đầu tiên và sau audio_end; trạng thái OLED/WS chỉ do state machine quản lý, tránh chữ lỗi cũ và các task ghi đè; chuyển turnCounter vào chatbot; tự nghe tiếp.
+
 [Chặng 7] TLS/Render heartbeat, cold start, stream PCM, stack, IP laptop không tĩnh/DHCP reservation, lastUserAction portal, giảm CORE_DEBUG_LEVEL; cân nhắc kiểm tra số khung mic thực nhận so với mục tiêu 50 fps.
+
 [Tùy chọn sau MVP] ADPCM, Docker, bộ lọc ồn nâng cao, tối ưu RMS/queue nhỏ chưa gây vấn đề; không chặn các chặng.
+
 [Khi nghiệm thu VAD/4d] Kiểm tra khả năng bỏ sót giọng nói nhỏ. Bài A/B: tắt cập nhật nền phát hiện 3/3, bật cập nhật nền phát hiện 2/3; tuy nhiên phiên B thất bại có startThreshold ban đầu 1305, cao hơn đáng kể so với các phiên A. Chưa đủ bằng chứng quy lỗi cho cơ chế thích nghi. Chỉ điều chỉnh hiệu chuẩn/ngưỡng nếu tiếp tục bỏ sót trong điều kiện nói bình thường hoặc ảnh hưởng trải nghiệm end-to-end.
+
+[Khi nghiệm thu VAD/4d]
+VAD dựa trên RMS vẫn có thể nhận nhầm tiếng ồn
+thành lời nói hoặc bỏ sót tín hiệu nói yếu.
+
+Bằng chứng ngày 2026-12-13:
+- Bài im lặng: 1/4 phiên SpeechStart giả.
+- Bài búng tay: 1/4 phiên SpeechStart giả.
+- Bài voice 44 giây: 1 phiên kết thúc ở 10,6 giây.
+  Chưa xác định đó là khoảng nghỉ thực hay bỏ sót lời.
+- Nhiễu vượt keepThreshold có thể trì hoãn SpeechEnd.
+
+Đánh giá lại khi nghe WAV và hội thoại thực tế.
+Chỉ tinh chỉnh thuật toán nếu ảnh hưởng MVP.
+Không chặn triển khai pre-roll.
+
+[Khi tích hợp 4d]
+Rejected phải hủy lượt thu phía server,
+không đưa lượt bị loại sang STT.
 
 ## 8. CÁCH ĐO % TIẾN ĐỘ (NHẤT QUÁN, KHÔNG ĐỒNG NHẤT VỚI CÔNG SỨC)
 Báo cáo hai cách:
@@ -164,8 +232,8 @@ Chốt tạm thời 2026-12-08:
 - **C++ signed/unsigned trong phép chia:** Biến `delta` kiểu `int32_t` âm có thể bị chuyển sang số không dấu khi chia cho hằng `uint32_t`, khiến kết quả sai dù phép trừ trước đó đúng. Đã gặp trong `updateNoiseFloor()`: nền 200, nền đo 120 lẽ ra giảm về 190 nhưng lại tăng lên 232. Sửa `NOISE_SMOOTH_DIVISOR` và `NOISE_MAX_STEP` thành `int32_t`; kiểm thử lại cả nhánh tăng và giảm. Khi tính toán có khả năng âm, kiểm tra **kiểu của mọi toán hạng**, không chỉ kiểu biến nhận kết quả.
 
 ## 10. BÀN GIAO KHI MỞ CHAT MỚI
-1. Đọc chính plan.txt này và bản code mới nhất trên GitHub (đặc biệt main.cpp, vad.cpp, vad.h, config.h, micCapture, wsClient; server session/main/protocol/config khi bước liên quan). Không dựa vào tên API từ trí nhớ.
+1. Đọc chính plan.md này và bản code mới nhất trên GitHub (đặc biệt main.cpp, vad.cpp, vad.h, config.h, micCapture, wsClient; server session/main/protocol/config khi bước liên quan). Không dựa vào tên API từ trí nhớ.
 2. Tóm tắt mục tiêu hiện tại, những gì đã có bằng chứng, phần chưa xác minh và một nhiệm vụ nhỏ nhất để tiếp tục; giữ phong cách mentor, người dùng tự viết code.
-3. Đang ở 4c-2c-4a: bổ sung log HasNewBackground vào queue, thử micro thật và nghiệm thu; sau đó chuyển 4c-2c-4b để cập nhật noiseFloor chậm. Không quay lại 4b-2b chỉ vì bản plan cũ từng ghi vậy.
+3. Đang ở 4c-2d-4 bổ xung NoSpeech và chuẩn bị sang pre-roll. 
 4. Khi hoàn thành tiểu mốc lớn, cập nhật plan.txt trên cả hai repo, ghi ngày/commit/log/tiêu chí nghiệm thu/nợ kỹ thuật và % theo mục 8.
 5. Không đặt lại deadline 20/12 trừ khi người dùng chủ động yêu cầu trong tương lai.

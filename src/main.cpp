@@ -254,7 +254,8 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
                         ||event == VadEvent::HasNewBackground
                         ||event == VadEvent::SpeechEnd
                         ||event == VadEvent::Rejected
-                        ||event == VadEvent::MaxDuration);
+                        ||event == VadEvent::MaxDuration
+                        ||event == VadEvent::NoSpeech);
 
     if (periodicReport || importantEvent)
     {
@@ -468,7 +469,7 @@ static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t po
                 "[MAIN:TEST] f=%lu n=%lu st=%u "
                 "ev=%u r=%lu th=%lu/%lu "
                 "k=%lu s=%lu v=%lu sp=%lu pr=%lu\n",
-                (unsigned long)(k + 6),
+                (unsigned long)(k + 1),
                 (unsigned long)status.noiseFloor,
                 (unsigned)status.state,
                 (unsigned)event,
