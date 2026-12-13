@@ -119,7 +119,7 @@ namespace audio
 namespace vad
 {
 	constexpr bool DIAG_MODE = true;
-	constexpr uint32_t DIAG_FRAMES = 500;
+	constexpr uint32_t DIAG_FRAMES = 1000;
 	constexpr uint32_t DIAG_WINDOW_FRAMES = 25;
 	constexpr uint8_t DIAG_QUEUE_LEN = 8;
 
@@ -146,6 +146,10 @@ namespace vad
 	constexpr uint32_t MAX_SPEECH_MS = 15000;
 	constexpr uint32_t MAX_SPEECH_FRAMES = MAX_SPEECH_MS * audio::SAMPLE_RATE / (audio::FRAME_SAMPLES * 1000);
 	static_assert (MAX_SPEECH_FRAMES == 750, "Xac nhan 1 luot toi da 750 khung gom tieng noi va im lang");
+
+	constexpr uint32_t NO_SPEECH_MS = 4000;
+	constexpr uint32_t NO_SPEECH_FRAMES = NO_SPEECH_MS * audio::SAMPLE_RATE / (audio::FRAME_SAMPLES * 1000);
+	static_assert (NO_SPEECH_FRAMES == 200, "Xac nhan 1 luot qua gioi han cho noi 4s - 200 khung");
 
 	constexpr uint32_t START_RATIO = 3;		// Nhân mức nền -> ngưỡng bắt đầu
 	constexpr uint32_t KEEP_RATIO = 2;		// Công mức nền -> ngướng duy trì

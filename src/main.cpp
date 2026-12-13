@@ -60,6 +60,7 @@ VadDiagReport
     uint32_t silenceFrames;
     uint32_t voicedFrames;
     uint32_t speechFrames;
+    uint32_t processFrames;
 
 };
 
@@ -274,7 +275,8 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
             currentVad.keepFrames,
             currentVad.silenceFrames,
             currentVad.voicedFrames,
-            currentVad.speechFrames
+            currentVad.speechFrames,
+            currentVad.framesProcessed,
         };
 
         if (vadDiagQueue == nullptr || xQueueSend(vadDiagQueue, &report, 0) != pdTRUE)
@@ -450,16 +452,6 @@ static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t po
         vadProcessFrame(samples, audio::FRAME_SAMPLES);
     }
 
-    // 5 khung kích hoạt SpeechStart
-    for (uint32_t frame = 0; frame < vad::CONFIRM_FRAMES; frame++)
-    {
-        for (size_t i = 0; i < audio::FRAME_SAMPLES; i++)
-        {
-            samples[i] = 610;
-        }
-        vadProcessFrame(samples, audio::FRAME_SAMPLES);
-    }
-
     // Các còn lại
     for (size_t k = 0; k < postCount; k++)
     {
@@ -469,13 +461,13 @@ static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t po
         VadEvent event = vadProcessFrame(samples, audio::FRAME_SAMPLES);
         VadStatus status = vadGetStatus();
 
-        if (k > 730)
+        if (k < 10 || k > 190)
         {
 
             Serial.printf(
-                "[MAIN:TEST] Frame=%lu noise=%lu state=%u event=%u "
-                "rms=%lu start=%lu keep=%lu bg=%lu "
-                "keepFrames=%lu silence=%lu voiced=%lu speech=%lu\n",
+                "[MAIN:TEST] f=%lu n=%lu st=%u "
+                "ev=%u r=%lu th=%lu/%lu "
+                "k=%lu s=%lu v=%lu sp=%lu pr=%lu\n",
                 (unsigned long)(k + 6),
                 (unsigned long)status.noiseFloor,
                 (unsigned)status.state,
@@ -483,11 +475,11 @@ static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t po
                 (unsigned long)status.rms,
                 (unsigned long)status.startThreshold,
                 (unsigned long)status.keepThreshold,
-                (unsigned long)status.backgroundNoise,
                 (unsigned long)status.keepFrames,
                 (unsigned long)status.silenceFrames,
                 (unsigned long)status.voicedFrames,
-                (unsigned long)status.speechFrames
+                (unsigned long)status.speechFrames,
+                (unsigned long)status.framesProcessed
             );
         }
     }
@@ -505,14 +497,15 @@ void setup()
     createdMicResultQueue();
     createdVadQueue();
 
-    static uint16_t test[745] = {};
+    const size_t n = 205;
+    static uint16_t test[n] = {};
     
-    for (size_t i = 0; i < 745; i++)
+    for (size_t i = 0; i < n; i++)
     {
-        test[i] = 500;
+        test[i] = 200;
     }
-    Serial.println("[TEST] 60 x 200");
-    testVadCandidate(200, test, 745);
+    Serial.println("[TEST]");
+    testVadCandidate(200, test, n);
 
     vadReset();
 	initMic(onMicFrame);
@@ -564,29 +557,24 @@ void loop()
         
         while (xQueueReceive(vadDiagQueue, &report, 0) == pdTRUE)
         {
-             Serial.printf(
-                "[VAD] req=%lu frame=%lu window=%lu "
-                "event=%u state=%u rms=%u "
-                "min=%u avg=%u max=%u noise=%lu "
-                "start=%lu keep=%lu bg=%lu "
-                "keepFrames=%lu silence=%lu voiced=%lu speech=%lu\n",
+            Serial.printf(
+                "[VAD] r=%lu f=%lu ev=%u st=%u "
+                "rms=%u max=%u n=%lu th=%lu/%lu "
+                "k=%lu s=%lu v=%lu sp=%lu pr=%lu\n",
                 (unsigned long)report.request,
                 (unsigned long)report.frame,
-                (unsigned long)report.windowFrames,
                 (unsigned)report.event,
                 (unsigned)report.state,
                 (unsigned)report.rms,
-                (unsigned)report.rmsMin,
-                (unsigned)report.rmsAvg,
                 (unsigned)report.rmsMax,
                 (unsigned long)report.noiseFloor,
                 (unsigned long)report.startThreshold,
                 (unsigned long)report.keepThreshold,
-                (unsigned long)report.backgroundNoise,
                 (unsigned long)report.keepFrames,
                 (unsigned long)report.silenceFrames,
                 (unsigned long)report.voicedFrames,
-                (unsigned long)report.speechFrames
+                (unsigned long)report.speechFrames,
+                (unsigned long)report.processFrames
             );
         }
 

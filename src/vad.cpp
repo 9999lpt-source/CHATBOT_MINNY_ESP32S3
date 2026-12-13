@@ -213,6 +213,16 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
     calculateRmsValue(samples, count);
     processedFrames++;
 
+    // Kiểm tra quá thời gian chờ nói
+    if (currentState == VadState::Listening || currentState == VadState::Candidate)
+    {
+        if (processedFrames >= vad::NO_SPEECH_FRAMES)
+        {
+        currentState = VadState::Idle;
+        return VadEvent::NoSpeech;
+        }
+    }
+
     // Trạng thái lắng nghe
     if (currentState == VadState::Listening)
     {
