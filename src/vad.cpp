@@ -237,7 +237,7 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
             candidateFrames = 0;
             return VadEvent::None;
         }
-
+        
         candidateFrames++;
 
         if (candidateFrames >= vad::CONFIRM_FRAMES)
@@ -247,6 +247,7 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
             silenceFrames = 0;
             keepFrames = 0;
             voicedFrames = candidateFrames;
+            speechFrames = candidateFrames;
             return VadEvent::SpeechStart;
         }
 
@@ -256,6 +257,8 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
     // Trạng thái người dùng đang nói
     if (currentState == VadState::Speaking)
     {
+        speechFrames++;
+
         if (currentRms >= keepThreshold)
         {
             keepFrames++;
@@ -268,13 +271,14 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
 
             if (keepFrames >= vad::KEEP_CONFIRM_FRAMES)
                 silenceFrames = 0;
-
-            return VadEvent::None;
+        }
+        else
+        {
+            keepFrames = 0;
+            silenceFrames++;
         }
 
-        keepFrames = 0;
-        silenceFrames++;
-
+        // Kiểm tra Kết thúc tự nhiên
         if (silenceFrames >= vad::END_SILENCE_FRAMES)
         {
             currentState = VadState::Idle;
@@ -283,6 +287,17 @@ VadEvent vadProcessFrame(const int16_t* samples, size_t count)
                 return VadEvent::Rejected;
 
             return VadEvent::SpeechEnd;
+        }
+
+        // Kiểm tra Giới hạn thời lượng
+        if (speechFrames >= vad::MAX_SPEECH_FRAMES)
+        {
+            currentState = VadState::Idle;
+
+            if (voicedFrames < vad::MIN_SPEECH_FRAMES)
+                return VadEvent::Rejected;
+
+            return VadEvent::MaxDuration;
         }
 
         return VadEvent::None;
@@ -304,6 +319,7 @@ VadStatus vadGetStatus()
         keepFrames,
         silenceFrames,
         voicedFrames,
+        speechFrames
     };
     return result;
 }

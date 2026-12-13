@@ -41,6 +41,7 @@ struct VadStatus
     uint32_t keepFrames;
     uint32_t silenceFrames;
     uint32_t voicedFrames;
+    uint32_t speechFrames;
 };
 
 void vadReset();                                               // Reset vad
