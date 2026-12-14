@@ -21,8 +21,7 @@ bool preRollPushFrame(const int16_t* samples, size_t count)
     if (samples == nullptr || count != audio::FRAME_SAMPLES)
         return false;
 
-    size_t bytes = audio::FRAME_SAMPLES * sizeof(int16_t);
-    memcpy(pcmBuffer[writeIndex], samples, bytes);
+    memcpy(pcmBuffer[writeIndex], samples, sizeof(pcmBuffer[0]));
 
     writeIndex = (writeIndex + 1) % preroll::FRAME_COUNT;
     if (validFrames < preroll::FRAME_COUNT)
