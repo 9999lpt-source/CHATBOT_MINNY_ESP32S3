@@ -217,8 +217,8 @@ Chốt tạm thời 2026-12-08:
 - Chặng 1: 100%; Chặng 2: 100%; Chặng 3: 100%.
 - Chặng 4: xấp xỉ 55% (4a đã đạt, 4b truyền PCM cơ bản đã đạt nhưng 4b-3 chưa xác minh, 4c đang làm phần nền động còn SpeechEnd/timeout/pre-roll, 4d chưa tích hợp).
 - Chặng 5: 0%; Chặng 6: 0%; Chặng 7: 0%.
-- Tổng: (100 + 100 + 100 + 55 + 0 + 0 + 0) / 7 = **50,7% ≈ 51% lộ trình**.
-- Đây là CHỈ SỐ TIẾN ĐỘ THEO CHẶNG, KHÔNG PHẢI 51% thời gian hoặc độ khó đã hoàn thành: loa, AI, end-to-end, deploy có thể chiếm nhiều công sức hơn các chặng trước.
+- Tổng: (100 + 100 + 100 + 55 + 0 + 0 + 0) / 7 = **52,1%**.
+- Đây là CHỈ SỐ TIẾN ĐỘ THEO CHẶNG, KHÔNG PHẢI % thời gian hoặc độ khó đã hoàn thành.
 - Không tự điều chỉnh 55% cho mỗi commit nhỏ. Chỉ cập nhật sau nghiệm thu mốc đủ lớn với bằng chứng và lý do thay đổi; khi xong chặng 4 sẽ là 4/7 ≈ 57,1%.
 
 ## 9. BÀI HỌC VÀ GIỚI HẠN ĐÃ XÁC NHẬN

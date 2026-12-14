@@ -1,4 +1,4 @@
-#include "vad.h"
+#include "preRoll.h"
 #include "config.h"
 #include <string.h>
 
@@ -15,6 +15,18 @@ void preRollReset()
     validFrames = 0;
 }
 
+// ===== LẤY VỊ TRÍ KHUNG ===== 
+const int16_t* preRollGetFrame(uint32_t logicalIndex)
+{
+    if (logicalIndex >= validFrames)
+        return nullptr;
+
+    uint32_t oldestIndex = (validFrames < preroll::FRAME_COUNT) ? 0 : writeIndex;
+    uint32_t physicalIndex = (oldestIndex + logicalIndex) % preroll::FRAME_COUNT;
+
+    return pcmBuffer[physicalIndex];
+}
+
 // ===== THÊM DỮ LIỆU VÀO BUFFER =====
 bool preRollPushFrame(const int16_t* samples, size_t count)
 {
@@ -24,10 +36,11 @@ bool preRollPushFrame(const int16_t* samples, size_t count)
     memcpy(pcmBuffer[writeIndex], samples, sizeof(pcmBuffer[0]));
 
     writeIndex = (writeIndex + 1) % preroll::FRAME_COUNT;
+
     if (validFrames < preroll::FRAME_COUNT)
         validFrames++;
 
-    return;
+    return true;
 }
 
 // ===== ĐỌC DỮ LIỆU TỪ BUFFER =====
