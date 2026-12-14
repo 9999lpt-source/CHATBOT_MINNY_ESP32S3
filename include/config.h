@@ -161,6 +161,12 @@ namespace vad
 	constexpr int32_t NOISE_MAX_STEP = 32;		// Giới hạn mỗi lần thay dổi nền động
 }
 
-
+// ===== PREROLL =====
+namespace preroll
+{
+	constexpr uint32_t DURATION_MS = 300;
+	constexpr uint32_t FRAME_COUNT = DURATION_MS * audio::SAMPLE_RATE / (audio::FRAME_SAMPLES * 1000);
+	static_assert(FRAME_COUNT == 15, "Bo dem preroll phai gom 15 khung");
+}
 
 #endif // CONFIG_H
