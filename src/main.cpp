@@ -5,6 +5,7 @@
 #include "wsClient.h"
 #include "protocol.h"
 #include "vad.h"
+#include "preRoll.h"
 #include "micCapture.h"
 #include "config.h"
 #include <WiFi.h>
@@ -486,6 +487,41 @@ static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t po
     }
 }
 
+// ===== HÀM HỖ TRỢ TEST PRE ROLL (DỮ LIỆU MÔ PHỎNG) =====
+void testPreRoll(const uint16_t* pos, size_t count)
+{
+    int16_t samples[audio::FRAME_SAMPLES];
+
+    for (size_t k = 0; k < count; k++)
+    {
+        for (size_t i = 0; i < audio::FRAME_SAMPLES; i++)
+            samples[i] = (uint16_t)pos[k];
+
+        preRollPushFrame(samples, audio::FRAME_SAMPLES);
+    }
+
+    uint32_t valid = preRollGetValidFrames();
+    Serial.printf("[PREROLL:TEST] written=%lu valid=%lu\n", (unsigned long)count, (unsigned long)valid);
+
+    for (uint32_t logical = 0; logical <= valid; logical++)
+    {
+        const int16_t* frame = preRollGetFrame(logical);
+        if (frame == nullptr)
+        {
+            Serial.printf("Logical=%lu nullptr\n", (unsigned long)logical);
+        }
+        else 
+        {
+            Serial.printf(
+                "logical=%lu first=%d last=%d\n",
+                (unsigned long)logical,
+                frame[0],
+                frame[audio::FRAME_SAMPLES -1]
+            );
+        }
+    }
+}
+
 // ===== HÀM SETUP =====
 void setup()
 {
@@ -498,17 +534,76 @@ void setup()
     createdMicResultQueue();
     createdVadQueue();
 
-    const size_t n = 205;
-    static uint16_t test[n] = {};
+    // const size_t n = 205;
+    // static uint16_t test[n] = {};
     
+    // for (size_t i = 0; i < n; i++)
+    // {
+    //     test[i] = 200;
+    // }
+    // Serial.println("[TEST]");
+    // testVadCandidate(200, test, n);
+
+    // vadReset();
+
+    preRollReset();
+    size_t n = 0;
+    static uint16_t test[32] = {};
+
+    Serial.printf("case 1 - Ghi 0 khung: ");
+    testPreRoll(nullptr, n);
+
+    n = 8;
+    Serial.printf("case 2 - Ghi 8 khung: ");
     for (size_t i = 0; i < n; i++)
     {
-        test[i] = 200;
+        test[i] = (uint16_t)(i + 1);
     }
-    Serial.println("[TEST]");
-    testVadCandidate(200, test, n);
+    testPreRoll(test, n);
 
-    vadReset();
+    n = 7;
+    Serial.printf("case 3 - Ghi 15 khung: ");
+    for (size_t i = 0; i < n; i++)
+    {
+        test[i] = (uint16_t)(i + 1);
+    }
+    testPreRoll(test, n);
+
+    n = 3;
+    Serial.printf("case 4 - Ghi 18 khung: ");
+    for (size_t i = 0; i < n; i++)
+    {
+        test[i] = (uint16_t)(i + 1);
+    }
+    testPreRoll(test, n);
+
+    n = 14;
+    Serial.printf("case 5 - Ghi 32 khung: ");
+    for (size_t i = 0; i < n; i++)
+    {
+        test[i] = (uint16_t)(i + 1);
+    }
+    testPreRoll(test, n);
+
+    preRollReset();
+    Serial.println("case 6 - Reset roi ghi F100 - F102: ");
+    test[0] = 100;
+    test[1] = 101;
+    test[2] = 102;
+    testPreRoll(test, 3);
+
+    int16_t invalidSample[audio::FRAME_SAMPLES] = {999};
+    bool pushNullOk = preRollPushFrame(nullptr, audio::FRAME_SAMPLES);
+    bool pushShortOk = preRollPushFrame(invalidSample, audio::FRAME_SAMPLES - 1);
+
+    Serial.printf("[PREROLL:TEST] invalid push null=%d short=%d valid=%lu\n",
+        pushNullOk ? 1 : 0,
+        pushShortOk ? 1 : 0,
+        (unsigned long)preRollGetValidFrames());
+
+    testPreRoll(nullptr, 0);
+
+
 	initMic(onMicFrame);
 }
 
