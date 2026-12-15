@@ -501,7 +501,7 @@ void testPreRoll(const uint16_t* pos, size_t count)
     }
 
     uint32_t valid = preRollGetValidFrames();
-    Serial.printf("[PREROLL:TEST] written=%lu valid=%lu\n", (unsigned long)count, (unsigned long)valid);
+    Serial.printf("[PREROLL:TEST] added=%lu valid=%lu\n", (unsigned long)count, (unsigned long)valid);
 
     for (uint32_t logical = 0; logical <= valid; logical++)
     {
@@ -565,7 +565,7 @@ void setup()
     Serial.printf("case 3 - Ghi 15 khung: ");
     for (size_t i = 0; i < n; i++)
     {
-        test[i] = (uint16_t)(i + 1);
+        test[i] = (uint16_t)(8 + i + 1);
     }
     testPreRoll(test, n);
 
@@ -573,7 +573,7 @@ void setup()
     Serial.printf("case 4 - Ghi 18 khung: ");
     for (size_t i = 0; i < n; i++)
     {
-        test[i] = (uint16_t)(i + 1);
+        test[i] = (uint16_t)(15 + i + 1);
     }
     testPreRoll(test, n);
 
@@ -581,7 +581,7 @@ void setup()
     Serial.printf("case 5 - Ghi 32 khung: ");
     for (size_t i = 0; i < n; i++)
     {
-        test[i] = (uint16_t)(i + 1);
+        test[i] = (uint16_t)(18 + i + 1);
     }
     testPreRoll(test, n);
 
