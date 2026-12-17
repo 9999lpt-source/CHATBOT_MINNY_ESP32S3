@@ -69,6 +69,7 @@ VadDiagReport
 static QueueHandle_t vadDiagQueue = nullptr;
 static std::atomic<uint32_t> vadDiagRequest{0};
 static std::atomic<uint32_t> droppedVadReports{0};
+static std::atomic<uint32_t> preRollPushErrors{0};
 
 // ===== HÀM GỌI KHI NHẤN NÚT =====
 static void onButtonPress()
@@ -240,7 +241,7 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
     {
         if(!preRollPushFrame(samples, count))
         {
-            Serial.println("[TEST]: Pre loi");
+            preRollPushErrors.fetch_add(1);
             return;
         }
     }
@@ -258,7 +259,7 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
     windowFrames++;
 
     VadStatus vadStatusAfter = vadGetStatus();
-    VadState vadStateAfter = vadStatusBefore.state;
+    VadState vadStateAfter = vadStatusAfter.state;
 
     // Cộng dồn RMS
     uint16_t rms = vadStatusAfter.rms;
@@ -698,6 +699,10 @@ void loop()
         uint32_t lost = droppedVadReports.exchange(0);
         if(lost > 0)
             Serial.printf("[VAD] Mat %lu bao cao\n", (unsigned long)lost);
+
+        uint32_t prerollLost = preRollPushErrors.exchange(0);
+        if (prerollLost > 0)
+            Serial.printf("[VAD] Loi %lu lan nap vao ring buffer", (unsigned long)prerollLost);
     }
 
     delay(10);
