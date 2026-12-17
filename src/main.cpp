@@ -554,77 +554,6 @@ void setup()
 	initWifi(onWifiStatus);
     createdMicResultQueue();
     createdVadQueue();
-
-    // const size_t n = 205;
-    // static uint16_t test[n] = {};
-    
-    // for (size_t i = 0; i < n; i++)
-    // {
-    //     test[i] = 200;
-    // }
-    // Serial.println("[TEST]");
-    // testVadCandidate(200, test, n);
-
-    // vadReset();
-
-    preRollReset();
-    size_t n = 0;
-    static uint16_t test[32] = {};
-
-    Serial.printf("case 1 - Ghi 0 khung: ");
-    testPreRoll(nullptr, n);
-
-    n = 8;
-    Serial.printf("case 2 - Ghi 8 khung: ");
-    for (size_t i = 0; i < n; i++)
-    {
-        test[i] = (uint16_t)(i + 1);
-    }
-    testPreRoll(test, n);
-
-    n = 7;
-    Serial.printf("case 3 - Ghi 15 khung: ");
-    for (size_t i = 0; i < n; i++)
-    {
-        test[i] = (uint16_t)(8 + i + 1);
-    }
-    testPreRoll(test, n);
-
-    n = 3;
-    Serial.printf("case 4 - Ghi 18 khung: ");
-    for (size_t i = 0; i < n; i++)
-    {
-        test[i] = (uint16_t)(15 + i + 1);
-    }
-    testPreRoll(test, n);
-
-    n = 14;
-    Serial.printf("case 5 - Ghi 32 khung: ");
-    for (size_t i = 0; i < n; i++)
-    {
-        test[i] = (uint16_t)(18 + i + 1);
-    }
-    testPreRoll(test, n);
-
-    preRollReset();
-    Serial.println("case 6 - Reset roi ghi F100 - F102: ");
-    test[0] = 100;
-    test[1] = 101;
-    test[2] = 102;
-    testPreRoll(test, 3);
-
-    int16_t invalidSample[audio::FRAME_SAMPLES] = {999};
-    bool pushNullOk = preRollPushFrame(nullptr, audio::FRAME_SAMPLES);
-    bool pushShortOk = preRollPushFrame(invalidSample, audio::FRAME_SAMPLES - 1);
-
-    Serial.printf("[PREROLL:TEST] invalid push null=%d short=%d valid=%lu\n",
-        pushNullOk ? 1 : 0,
-        pushShortOk ? 1 : 0,
-        (unsigned long)preRollGetValidFrames());
-
-    testPreRoll(nullptr, 0);
-
-
 	initMic(onMicFrame);
 }
 
@@ -702,7 +631,7 @@ void loop()
 
         uint32_t prerollLost = preRollPushErrors.exchange(0);
         if (prerollLost > 0)
-            Serial.printf("[VAD] Loi %lu lan nap vao ring buffer", (unsigned long)prerollLost);
+            Serial.printf("[VAD] Loi %lu lan nap vao ring buffer\n", (unsigned long)prerollLost);
     }
 
     delay(10);
