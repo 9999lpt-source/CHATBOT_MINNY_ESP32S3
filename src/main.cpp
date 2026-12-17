@@ -62,6 +62,7 @@ VadDiagReport
     uint32_t voicedFrames;
     uint32_t speechFrames;
     uint32_t processFrames;
+    uint32_t preRollFrames;
 
 };
 
@@ -214,6 +215,7 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
         rmsMin = UINT16_MAX;
         rmsMax = 0;
         vadReset();
+        preRollReset();
     }
 
     // Chống tiếng nút
@@ -230,16 +232,30 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
     if (frames >= vad::DIAG_FRAMES)
         return;
 
+    // Chạy pre roll
+    VadStatus currentVad = vadGetStatus();
+    VadState currentVadState = currentVad.state;
+
+    if (currentVadState == VadState::Listening || currentVadState == VadState::Candidate)
+    {
+        if(!preRollPushFrame(samples, count))
+        {
+            Serial.println("[TEST]: Pre loi");
+            return;
+        }
+    }
+
     // Chạy vad
     VadEvent event = vadProcessFrame(samples, count);
+
     if (event == VadEvent::InvalidFrame)
         return;
+
+    if (event == VadEvent::NoSpeech)
+        preRollReset();
     
     frames++;
     windowFrames++;
-
-    VadStatus currentVad = vadGetStatus();
-    VadState currentVadState = currentVad.state;
 
     // Cộng dồn RMS
     uint16_t rms = currentVad.rms;
@@ -248,6 +264,8 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
     uint16_t rmsAvg = (uint16_t)(rmsSum / windowFrames);
     if (rms < rmsMin) rmsMin = rms;
     if (rms > rmsMax) rmsMax = rms;
+
+    uint32_t preRollFrames = preRollGetValidFrames();
 
     // Gửi kết quả vào queue cho loop()
     bool periodicReport = (frames % vad::DIAG_WINDOW_FRAMES == 0);
@@ -279,12 +297,12 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
             currentVad.voicedFrames,
             currentVad.speechFrames,
             currentVad.framesProcessed,
+            preRollFrames,
+
         };
 
         if (vadDiagQueue == nullptr || xQueueSend(vadDiagQueue, &report, 0) != pdTRUE)
-        {
             droppedVadReports.fetch_add(1);
-        }
 
         if (windowFrames == vad::DIAG_WINDOW_FRAMES)
         {
@@ -293,7 +311,6 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
             rmsMin = UINT16_MAX;
             windowFrames = 0;
         }
-
     }
 }
 
@@ -656,7 +673,7 @@ void loop()
             Serial.printf(
                 "[VAD] r=%lu f=%lu ev=%u st=%u "
                 "rms=%u max=%u n=%lu th=%lu/%lu "
-                "k=%lu s=%lu v=%lu sp=%lu pr=%lu\n",
+                "k=%lu s=%lu v=%lu sp=%lu pr=%lu pre=%lu\n",
                 (unsigned long)report.request,
                 (unsigned long)report.frame,
                 (unsigned)report.event,
@@ -670,7 +687,8 @@ void loop()
                 (unsigned long)report.silenceFrames,
                 (unsigned long)report.voicedFrames,
                 (unsigned long)report.speechFrames,
-                (unsigned long)report.processFrames
+                (unsigned long)report.processFrames,
+                (unsigned long)report.preRollFrames
             );
         }
 
