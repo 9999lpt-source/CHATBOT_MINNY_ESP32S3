@@ -33,7 +33,7 @@ static AudioPhase audioPhase = AudioPhase::Waiting;
 
 static int32_t audioTurn = NO_TURN;		// Turn do Mic và Network dùng
 static int32_t networkTurn = NO_TURN;	// Turn do Network và Server dùng
-static bool audioEndRequested = false;	// Truyền toàn bộ PCM vào stream buffer nhưng chưa phát audio_start
+static bool audioEndRequested = false;	// Phía thu đã yêu cầu kết thúc lượt, không nhận thêm PCM.
 
 static SemaphoreHandle_t audioMutex = nullptr;
 static std::atomic<int32_t> failedAudioTurn(NO_TURN);
@@ -165,6 +165,44 @@ static bool resetLocalAudio()
 	
 	xSemaphoreGive(audioMutex);
 	return ok;
+}
+
+// ===== HÀM CHUẨN BỊ CỤC BỘ VÀ YÊU CẦU MỞ LƯỢT =====
+bool wsBeginAudio(int32_t turn)
+{
+	if (turn < 0 ||
+		!connected ||
+		audioMutex == nullptr ||
+		audioStream == nullptr ||
+		ctrlQueue == NULL)
+		return false;
+
+	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(audio::MIC_MUTEX_WAIT_MS)) != pdTRUE)
+		return false;
+
+	if (!connected || turn <= audioTurn)
+	{
+		xSemaphoreGive(audioMutex);
+		return false;
+	}
+
+	if (!wsSendControl(ClientMsg::AudioStart, turn))
+	{
+		xSemaphoreGive(audioMutex);
+		return false;
+	}
+
+	if (!resetLocalAudioLocked())
+	{
+		xSemaphoreGive(audioMutex);
+		return false;
+	}
+
+	audioTurn = turn;
+	audioPhase = AudioPhase::Opening;
+
+	xSemaphoreGive(audioMutex);
+	return true;
 }
 
 // ===== HÀM GỬI TIN JSON =====
