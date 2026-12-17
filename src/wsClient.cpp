@@ -31,8 +31,9 @@ enum class AudioPhase : uint8_t
 };
 static AudioPhase audioPhase = AudioPhase::Waiting;
 
-static int32_t audioTurn = NO_TURN;		// Turn do Mic và Network dùng
-static int32_t networkTurn = NO_TURN;	// Turn do Network và Server dùng
+static int32_t audioTurn = NO_TURN;			// Turn do Mic và Network dùng
+static int32_t networkTurn = NO_TURN;		// Turn do Network và Server dùng
+static int32_t lastPreparedTurn = NO_TURN;	// Turn thành công gần nhất
 static bool audioEndRequested = false;	// Phía thu đã yêu cầu kết thúc lượt, không nhận thêm PCM.
 
 static SemaphoreHandle_t audioMutex = nullptr;
@@ -180,7 +181,7 @@ bool wsBeginAudio(int32_t turn)
 	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(audio::MIC_MUTEX_WAIT_MS)) != pdTRUE)
 		return false;
 
-	if (!connected || turn <= audioTurn)
+	if (!connected || turn <= lastPreparedTurn)
 	{
 		xSemaphoreGive(audioMutex);
 		return false;
@@ -199,6 +200,7 @@ bool wsBeginAudio(int32_t turn)
 	}
 
 	audioTurn = turn;
+	lastPreparedTurn = turn;
 	audioPhase = AudioPhase::Opening;
 
 	xSemaphoreGive(audioMutex);
