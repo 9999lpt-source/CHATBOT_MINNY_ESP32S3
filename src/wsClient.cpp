@@ -25,12 +25,16 @@ static StreamBufferHandle_t audioStream = nullptr;	// Handle các Streambuffer s
 enum class AudioPhase : uint8_t
 {
 	Waiting,
+	Opening,
 	Streaming,
 	Draining
 };
 static AudioPhase audioPhase = AudioPhase::Waiting;
 
-static int32_t audioTurn = NO_TURN;
+static int32_t audioTurn = NO_TURN;		// Turn do Mic và Network dùng
+static int32_t networkTurn = NO_TURN;	// Turn do Network và Server dùng
+static bool audioEndRequested = false;	// Truyền toàn bộ PCM vào stream buffer nhưng chưa phát audio_start
+
 static SemaphoreHandle_t audioMutex = nullptr;
 static std::atomic<int32_t> failedAudioTurn(NO_TURN);
 
@@ -135,21 +139,29 @@ void wsFlagAudioFailure(int32_t turn)
 	markAudioFailure(turn);
 }
 
-// ===== RESET BỘ ĐỆM, TRẠNG THÁI =====
+// ===== RESET BỘ ĐỆM, TRẠNG THÁI (KHÔNG TỰ GIỮ MUTEX) ===== 
+static bool resetLocalAudioLocked()
+{
+	audioPhase = AudioPhase::Waiting;
+	audioTurn = NO_TURN;
+	audioEndRequested = false;
+
+	BaseType_t ok = xStreamBufferReset(audioStream);
+	return ok == pdPASS;
+}
+
+// ===== RESET BỘ ĐỆM, TRẠNG THÁI (TỰ GIỮ MUTEX) =====
 static bool resetLocalAudio()
 {
 	if (audioMutex == nullptr || audioStream == nullptr)
 		return false;
 	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(20)) != pdTRUE)
 		return false;
-
-	audioPhase = AudioPhase::Waiting;
-	audioTurn = NO_TURN;
-
-	BaseType_t ok = xStreamBufferReset(audioStream);
-
+	
+	bool ok = resetLocalAudioLocked();
+	
 	xSemaphoreGive(audioMutex);
-	return ok == pdPASS;
+	return ok;
 }
 
 // ===== HÀM GỬI TIN JSON =====
