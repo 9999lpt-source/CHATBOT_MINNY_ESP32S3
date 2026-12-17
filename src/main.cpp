@@ -233,10 +233,10 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
         return;
 
     // Chạy pre roll
-    VadStatus currentVad = vadGetStatus();
-    VadState currentVadState = currentVad.state;
+    VadStatus vadStatusBefore = vadGetStatus();
+    VadState vadStateBefore = vadStatusBefore.state;
 
-    if (currentVadState == VadState::Listening || currentVadState == VadState::Candidate)
+    if (vadStateBefore == VadState::Listening || vadStateBefore == VadState::Candidate)
     {
         if(!preRollPushFrame(samples, count))
         {
@@ -257,8 +257,11 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
     frames++;
     windowFrames++;
 
+    VadStatus vadStatusAfter = vadGetStatus();
+    VadState vadStateAfter = vadStatusBefore.state;
+
     // Cộng dồn RMS
-    uint16_t rms = currentVad.rms;
+    uint16_t rms = vadStatusAfter.rms;
     rmsSum += rms;
 
     uint16_t rmsAvg = (uint16_t)(rmsSum / windowFrames);
@@ -283,20 +286,20 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
             frames,
             windowFrames,
             event,
-            currentVadState,
+            vadStateAfter,
             rms,
             rmsMin,
             rmsAvg,
             rmsMax,
-            currentVad.noiseFloor,
-            currentVad.startThreshold,
-            currentVad.keepThreshold,
-            currentVad.backgroundNoise,
-            currentVad.keepFrames,
-            currentVad.silenceFrames,
-            currentVad.voicedFrames,
-            currentVad.speechFrames,
-            currentVad.framesProcessed,
+            vadStatusAfter.noiseFloor,
+            vadStatusAfter.startThreshold,
+            vadStatusAfter.keepThreshold,
+            vadStatusAfter.backgroundNoise,
+            vadStatusAfter.keepFrames,
+            vadStatusAfter.silenceFrames,
+            vadStatusAfter.voicedFrames,
+            vadStatusAfter.speechFrames,
+            vadStatusAfter.framesProcessed,
             preRollFrames,
 
         };
