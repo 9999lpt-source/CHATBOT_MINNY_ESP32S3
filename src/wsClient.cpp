@@ -142,6 +142,9 @@ void wsFlagAudioFailure(int32_t turn)
 // ===== RESET BỘ ĐỆM, TRẠNG THÁI (KHÔNG TỰ GIỮ MUTEX) ===== 
 static bool resetLocalAudioLocked()
 {
+	if (audioStream == nullptr)
+		return false;
+	
 	audioPhase = AudioPhase::Waiting;
 	audioTurn = NO_TURN;
 	audioEndRequested = false;
@@ -153,7 +156,7 @@ static bool resetLocalAudioLocked()
 // ===== RESET BỘ ĐỆM, TRẠNG THÁI (TỰ GIỮ MUTEX) =====
 static bool resetLocalAudio()
 {
-	if (audioMutex == nullptr || audioStream == nullptr)
+	if (audioMutex == nullptr)
 		return false;
 	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(20)) != pdTRUE)
 		return false;
