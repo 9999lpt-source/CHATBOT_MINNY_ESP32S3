@@ -183,9 +183,6 @@ bool wsBeginAudio(int32_t turn)
 		audioStream == nullptr ||
 		ctrlQueue == NULL)
 		return false;
-	
-	if (audioMutex == nullptr)
-		return false;
 		
 	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(audio::MIC_MUTEX_WAIT_MS)) != pdTRUE)
 		return false;
@@ -471,14 +468,18 @@ static void wsTaskPumpAudio(uint8_t *chunk, size_t chunkSize)
     bool broken = false;
     bool endReady = false;
 
-	//giữ mutex
+	// Điều kiện đọc và gửi PCM
 	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(20)) == pdTRUE)
 	{
 		turn = audioTurn;
+		
 		if (audioPhase != AudioPhase::Waiting)
 		{
 			broken = (failedAudioTurn.load() == turn);
-			if (!broken)
+			bool canPump = (audioPhase == AudioPhase::Streaming ||
+							audioPhase == AudioPhase::Draining) &&
+							(turn == networkTurn);
+			if (!broken && canPump)
 			{
 				n = xStreamBufferReceive(audioStream, chunk, chunkSize, 0);
 				endReady = (n == 0 && audioPhase == AudioPhase::Draining);
@@ -491,18 +492,46 @@ static void wsTaskPumpAudio(uint8_t *chunk, size_t chunkSize)
 	if (!began && !connected)
 		return;
 
-	// 1. Lượt hiện tại bị đánh dấu lỗi PCM
+	// Lượt lỗi
 	if (broken)
 	{
-		Serial.printf("[WS] huy luot loi PCM: %ld\n", (long)turn);
-		if (!resetLocalAudio() || !sendControlNow(ClientMsg::Cancel, turn))
+		if (networkTurn == turn)
+		// Đã gửi audio_start
+		{
+			if (!resetLocalAudio() || !sendControlNow(ClientMsg::Cancel, turn))
+			{
+				networkTurn = NO_TURN;
+				dropTransport();
+				return;
+			}
+			networkTurn = NO_TURN;
+		}
+		else
+		// Chưa gửi audio_start
+		{
+			if (!resetLocalAudio())
+			{
+				dropTransport();
+				return;
+			}
+		}
+	}
+	
+	// Lượt cũ bị thay thế
+	else if (networkTurn != turn && networkTurn != NO_TURN)
+	{
+		if (!sendControlNow(ClientMsg::Cancel, networkTurn))
+		{
+			networkTurn = NO_TURN;
 			dropTransport();
+			return;
+		}
+		networkTurn = NO_TURN;
 	}
 
 	// 2. Lượt bình thường (n byte PCM đọc từ PSRAM)
 	else if (n > 0)
 	{
-		// Không giữ mutex khi gửi mạng
 		if (!ws.sendBIN(chunk, n))
 			dropTransport();
 	}
