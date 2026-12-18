@@ -34,7 +34,7 @@ static AudioPhase audioPhase = AudioPhase::Waiting;
 static int32_t audioTurn = NO_TURN;			// Turn do Mic và Network dùng
 static int32_t networkTurn = NO_TURN;		// Turn do Network và Server dùng
 static int32_t lastPreparedTurn = NO_TURN;	// Turn thành công gần nhất
-static bool audioEndRequested = false;	// Phía thu đã yêu cầu kết thúc lượt, không nhận thêm PCM.
+static bool audioEndRequested = false;		// Phía thu đã yêu cầu kết thúc lượt, không nhận thêm PCM.
 
 static SemaphoreHandle_t audioMutex = nullptr;
 static std::atomic<int32_t> failedAudioTurn(NO_TURN);
@@ -59,6 +59,20 @@ static void markAudioFailure(int32_t turn)
 		if (failedAudioTurn.compare_exchange_weak(previous, turn)) break;
 }
 
+// ===== HÀM KIỂM TRA ĐIỀU KIỆN NHẬN PCM =====
+static bool canAcceptAudioLocked(int32_t turn)
+{
+	bool validPhase = (audioPhase == AudioPhase::Opening 
+					|| audioPhase == AudioPhase::Streaming);
+
+	bool valid = connected
+				&& validPhase
+				&& !audioEndRequested
+				&& audioTurn == turn
+				&& failedAudioTurn.load() != turn;
+	return valid;
+}
+
 // ===== SẴN SÀNG NHẬN PCM TỪ BÊN NGOÀI =====
 bool wsAudioReady(int32_t turn)
 {
@@ -67,11 +81,7 @@ bool wsAudioReady(int32_t turn)
 	if (xSemaphoreTake(audioMutex, 0) != pdTRUE)
 		return false;
 
-	bool ready = connected &&							// đã kết nối
-				audioPhase == AudioPhase::Streaming &&	// đang gửi PCM
-				audioTurn == turn &&					// đúng lượt hiện tại
-				failedAudioTurn.load() != turn;			// không phải lượt lỗi
-
+	bool ready = canAcceptAudioLocked(turn);
 	xSemaphoreGive(audioMutex);
 	return ready;
 }
@@ -103,11 +113,7 @@ bool wsPushAudio(const uint8_t *data, size_t len, int32_t turn,  WsPushError* er
 	}
 
 	// 3. Đảm bảo kết nối, đúng phiên, đúng lượt
-	bool valid = connected &&
-				audioPhase == AudioPhase::Streaming &&
-				audioTurn == turn &&
-				failedAudioTurn.load() != turn;
-	if (!valid)
+	if (!canAcceptAudioLocked(turn))
 	{
 		xSemaphoreGive(audioMutex);
 		return fail(WsPushError::InvalidState);
@@ -177,7 +183,10 @@ bool wsBeginAudio(int32_t turn)
 		audioStream == nullptr ||
 		ctrlQueue == NULL)
 		return false;
-
+	
+	if (audioMutex == nullptr)
+		return false;
+		
 	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(audio::MIC_MUTEX_WAIT_MS)) != pdTRUE)
 		return false;
 
