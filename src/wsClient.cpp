@@ -237,28 +237,39 @@ static void setConnected(bool value)
 	if (connected.load() == value)
 		return;
 
-	if (value) // XẢ HÀNG ĐỢI, RESET BUFFER KHI NỐI
+	// Kết nối
+	if (value)
 	{
+		if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(audio::MIC_MUTEX_WAIT_MS)) != pdTRUE)
+			return;
 		xQueueReset(ctrlQueue);
-		
-		if (!resetLocalAudio())
+
+		if (!resetLocalAudioLocked())
 		{
+			xSemaphoreGive(audioMutex);
 			Serial.println("[WS] reset audio khi noi that bai");
 			return;
 		}
-
 		connected.store(true);
+		xSemaphoreGive(audioMutex);
+		statusCallback(WsStatus::Connected);
 	}
-	else // XẢ HÀNG ĐỢI, RESET BUFFER KHI NGẮT
+	// ngắt kết nối
+	else 
 	{
 		connected.store(false);
+		if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(audio::MIC_MUTEX_WAIT_MS)) != pdTRUE)
+			return;
 		xQueueReset(ctrlQueue);
-		if (!resetLocalAudio())
+		if (!resetLocalAudioLocked())
+		{
+			xSemaphoreGive(audioMutex);
 			Serial.println("[WS] reset audio khi ngat that bai");
+			return;
+		}
+		xSemaphoreGive(audioMutex);
+		statusCallback(WsStatus::Disconnected);
 	}
-
-	if (statusCallback != NULL)
-		statusCallback(value ? WsStatus::Connected : WsStatus::Disconnected);
 }
 
 // ===== XỬ LÝ LỖI TRUYỀN MẠNG =====
