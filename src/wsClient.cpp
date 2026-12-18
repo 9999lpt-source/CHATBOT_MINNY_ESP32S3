@@ -235,6 +235,9 @@ static bool sendControlNow(ClientMsg type, int32_t turn)
 // ===== CẬP NHẬT TRẠNG THÁI KẾT NỐI =====
 static void setConnected(bool value)
 {
+	if (!value)
+		networkTurn = NO_TURN;
+
 	if (connected.load() == value)
 		return;
 
@@ -256,6 +259,7 @@ static void setConnected(bool value)
 			transportResetRequested = true;
 			return;
 		}
+		networkTurn = NO_TURN;
 		connected.store(true);
 		xSemaphoreGive(audioMutex);
 
