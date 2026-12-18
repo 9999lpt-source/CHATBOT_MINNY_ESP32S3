@@ -13,10 +13,10 @@ static WebSocketsClient ws;
 static WsStatusCallback statusCallback = NULL;
 static WsMessageCallback messageCallback = NULL;
 
-static std::atomic<bool> wantConnected{false};	// Ý định muốn nối/ngắt
-static bool began = false;						// Trạng thái khởi tạo của ws.begin()/beginSSL()
-static std::atomic<bool> connected{false};		// Đã kết nối, sẵn sàng sử dụng
-static bool transportResetRequested = false;	// Yêu cầu ngắt để nối lại sau khi nối không thành công
+static std::atomic<bool> wantConnected{false};				// Ý định muốn nối/ngắt
+static bool began = false;									// Trạng thái khởi tạo của ws.begin()/beginSSL()
+static std::atomic<bool> connected{false};					// Đã kết nối, sẵn sàng sử dụng
+static std::atomic<bool> transportResetRequested{false};	// Yêu cầu ngắt để nối lại sau khi nối không thành công
 
 //===== BỘ NHỚ ĐỆM ÂM THANH =====
 static uint8_t* audioStorage = nullptr; 			// Con trỏ đến vùng chứa PCM trong PSRAM
@@ -68,6 +68,7 @@ static bool canAcceptAudioLocked(int32_t turn)
 					|| audioPhase == AudioPhase::Streaming);
 
 	bool valid = connected.load()
+				&& !transportResetRequested.load()
 				&& validPhase
 				&& !audioEndRequested
 				&& audioTurn == turn
@@ -181,6 +182,7 @@ bool wsBeginAudio(int32_t turn)
 {
 	if (turn < 0 ||
 		!connected.load() ||
+		transportResetRequested.load() ||
 		audioMutex == nullptr ||
 		audioStream == nullptr ||
 		ctrlQueue == NULL)
@@ -189,7 +191,9 @@ bool wsBeginAudio(int32_t turn)
 	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(audio::MIC_MUTEX_WAIT_MS)) != pdTRUE)
 		return false;
 
-	if (!connected.load() || turn <= lastPreparedTurn)
+	if (!connected.load() ||
+		transportResetRequested.load() ||
+		turn <= lastPreparedTurn)
 	{
 		xSemaphoreGive(audioMutex);
 		return false;
@@ -203,6 +207,7 @@ bool wsBeginAudio(int32_t turn)
 
 	if (!resetLocalAudioLocked())
 	{
+		transportResetRequested.store(true);
 		xSemaphoreGive(audioMutex);
 		return false;
 	}
@@ -247,7 +252,7 @@ static void setConnected(bool value)
 		if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(20)) != pdTRUE)
 		{
 			Serial.println("[WS] chiem mutex khi noi that bai");
-			transportResetRequested = true;
+			transportResetRequested.store(true);
 			return;
 		}
 		xQueueReset(ctrlQueue);
@@ -256,7 +261,7 @@ static void setConnected(bool value)
 		{
 			xSemaphoreGive(audioMutex);
 			Serial.println("[WS] reset audio khi noi that bai");
-			transportResetRequested = true;
+			transportResetRequested.store(true);
 			return;
 		}
 		networkTurn = NO_TURN;
@@ -638,6 +643,9 @@ bool wsCancelAudio(int32_t turn)
 	}
 
 	bool resetOk = resetLocalAudioLocked();
+	if (!resetOk)
+		transportResetRequested.store(true);
+
 	xSemaphoreGive(audioMutex);
 	return resetOk;
 }
@@ -655,9 +663,8 @@ static void wsTask(void *pvParameters)
 	{
 		// === NỐI, NGẮT, GIỮ WS ===
 		wsTaskConnection();
-		if (transportResetRequested)
+		if (transportResetRequested.exchange(false))
 		{
-			transportResetRequested = false;
 			dropTransport();
 		}
 
@@ -675,6 +682,9 @@ static void wsTask(void *pvParameters)
 					wsTaskCancel(m);
 			}
 		}
+
+		if (transportResetRequested.exchange(false))
+			dropTransport();
 
 		// === TRUYỀN PCM / LỆNH KẾT THÚC ===
 		if (began && connected.load())
