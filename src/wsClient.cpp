@@ -12,9 +12,10 @@
 static WebSocketsClient ws;
 static WsStatusCallback statusCallback = NULL;
 static WsMessageCallback messageCallback = NULL;
-static volatile bool wantConnected = false;
+
+static std::atomic<bool> wantConnected{false};
 static bool began = false;
-static volatile bool connected = false;
+static std::atomic<bool> connected{false};
 
 //===== BỘ NHỚ ĐỆM ÂM THANH =====
 static uint8_t* audioStorage = nullptr; 			// Con trỏ đến vùng chứa PCM trong PSRAM
@@ -65,7 +66,7 @@ static bool canAcceptAudioLocked(int32_t turn)
 	bool validPhase = (audioPhase == AudioPhase::Opening 
 					|| audioPhase == AudioPhase::Streaming);
 
-	bool valid = connected
+	bool valid = connected.load()
 				&& validPhase
 				&& !audioEndRequested
 				&& audioTurn == turn
@@ -178,7 +179,7 @@ static bool resetLocalAudio()
 bool wsBeginAudio(int32_t turn)
 {
 	if (turn < 0 ||
-		!connected ||
+		!connected.load() ||
 		audioMutex == nullptr ||
 		audioStream == nullptr ||
 		ctrlQueue == NULL)
@@ -187,7 +188,7 @@ bool wsBeginAudio(int32_t turn)
 	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(audio::MIC_MUTEX_WAIT_MS)) != pdTRUE)
 		return false;
 
-	if (!connected || turn <= lastPreparedTurn)
+	if (!connected.load() || turn <= lastPreparedTurn)
 	{
 		xSemaphoreGive(audioMutex);
 		return false;
@@ -224,16 +225,16 @@ static bool sendControlNow(ClientMsg type, int32_t turn)
 
 	bool ok = ws.sendTXT(buf, len);
 
-	if (ok && connected)
+	if (ok && connected.load())
 		Serial.printf("[WS] GUI: %s\n", buf);
 
-	return ok && connected;
+	return ok && connected.load();
 }
 
 // ===== CẬP NHẬT TRẠNG THÁI KẾT NỐI =====
 static void setConnected(bool value)
 {
-	if (connected == value)
+	if (connected.load() == value)
 		return;
 
 	if (value) // XẢ HÀNG ĐỢI, RESET BUFFER KHI NỐI
@@ -246,11 +247,11 @@ static void setConnected(bool value)
 			return;
 		}
 
-		connected = true;
+		connected.store(true);
 	}
 	else // XẢ HÀNG ĐỢI, RESET BUFFER KHI NGẮT
 	{
-		connected = false;
+		connected.store(false);
 		xQueueReset(ctrlQueue);
 		if (!resetLocalAudio())
 			Serial.println("[WS] reset audio khi ngat that bai");
@@ -312,7 +313,7 @@ static void onWsEvent(WStype_t type, uint8_t *payload, size_t length)
 // === TRẠNG THÁI KẾT NỐI WS =====
 static void wsTaskConnection()
 {
-	bool want = wantConnected;
+	bool want = wantConnected.load();
 
 	if (want && !began) // NỐI
 	{
@@ -350,7 +351,7 @@ static void wsTaskAudioStart(ControlMsg m, int32_t &lastStartedTurn)
 		dropTransport();
 		return;
 	}
-	bool validBegin = connected &&
+	bool validBegin = connected.load() &&
 					audioTurn == m.turn &&
 					audioPhase == AudioPhase::Opening &&
 					failedAudioTurn.load() != m.turn;
@@ -376,7 +377,7 @@ static void wsTaskAudioStart(ControlMsg m, int32_t &lastStartedTurn)
 		dropTransport();
 		return;
 	}
-	bool validAfterCancel = connected &&
+	bool validAfterCancel = connected.load() &&
 					audioTurn == m.turn &&
 					audioPhase == AudioPhase::Opening &&
 					failedAudioTurn.load() != m.turn;
@@ -402,7 +403,7 @@ static void wsTaskAudioStart(ControlMsg m, int32_t &lastStartedTurn)
 		dropTransport();
 		return;
 	}
-	bool validAfterStart = connected &&
+	bool validAfterStart = connected.load() &&
 					audioTurn == m.turn &&
 					audioPhase == AudioPhase::Opening &&
 					failedAudioTurn.load() != m.turn;
@@ -453,7 +454,7 @@ static void wsTaskCancel(ControlMsg m)
 	}
 	else dropTransport();
 
-	if (oldTurn != NO_TURN && connected)
+	if (oldTurn != NO_TURN && connected.load())
 	{
 		if (!resetLocalAudio() || !sendControlNow(ClientMsg::Cancel, oldTurn))
 			dropTransport();
@@ -494,7 +495,7 @@ static void wsTaskPumpAudio(uint8_t *chunk, size_t chunkSize)
 	}
 	else dropTransport();
 
-	if (!began || !connected)
+	if (!began || !connected.load())
 		return;
 
 	// Lượt lỗi
@@ -607,7 +608,7 @@ bool wsCancelAudio(int32_t turn)
 	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(audio::MIC_MUTEX_WAIT_MS)) != pdTRUE)
 		return false;
 
-	if (!connected ||turn != audioTurn || audioPhase == AudioPhase::Waiting)
+	if (!connected.load() ||turn != audioTurn || audioPhase == AudioPhase::Waiting)
 	{
 		xSemaphoreGive(audioMutex);
 		return false;
@@ -633,7 +634,7 @@ static void wsTask(void *pvParameters)
 		wsTaskConnection();
 
 		// === XỬ LÝ TÍN HIỆU ĐIỀU KHIỂN ===
-		if (began && connected)
+		if (began && connected.load())
 		{
 			ControlMsg m;
 			if (xQueueReceive(ctrlQueue, &m, 0) == pdTRUE)
@@ -648,7 +649,7 @@ static void wsTask(void *pvParameters)
 		}
 
 		// === TRUYỀN PCM / LỆNH KẾT THÚC ===
-		if (began && connected)
+		if (began && connected.load())
 		{
 			wsTaskPumpAudio(chunk, sizeof(chunk));
 		}
@@ -766,14 +767,14 @@ void initWs(WsStatusCallback onStatus, WsMessageCallback onMessage)
 }
 
 // ===== MỞ KẾT NỐI ĐẾN SERVER =====
-void wsStart() { wantConnected = true; }
+void wsStart() { wantConnected.store(true); }
 // ===== NGẮT KẾT NỐI SERVER =====
-void wsStop() { wantConnected = false; }
+void wsStop() { wantConnected.store(false); }
 
 // ===== LƯU TIN VÀO QUEUE =====
 bool wsSendControl(ClientMsg type, int32_t turn)
 {
-	if (ctrlQueue == NULL || !connected)
+	if (ctrlQueue == NULL || !connected.load())
 		return false;
 	ControlMsg m = {type, turn};
 	return xQueueSend(ctrlQueue, &m, 0) == pdTRUE;
