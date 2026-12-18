@@ -567,6 +567,33 @@ static void wsTaskPumpAudio(uint8_t *chunk, size_t chunkSize)
 	}
 }
 
+// === HOÀN THÀNH CUNG CẤP PCM (thay cho wsTaskAudioEnd) ===
+bool wsEndAudio(int32_t turn)
+{
+	if (turn < 0 ||
+		audioMutex == nullptr ||
+		audioStream == nullptr ||
+		ctrlQueue == NULL)
+		return false;
+
+	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(audio::MIC_MUTEX_WAIT_MS)) != pdTRUE)
+		return false;
+
+	if (!canAcceptAudioLocked(turn))
+	{
+		xSemaphoreGive(audioMutex);
+		return false;
+	}
+
+	audioEndRequested = true;
+
+	if (audioPhase == AudioPhase::Streaming)
+		audioPhase = AudioPhase::Draining;
+
+	xSemaphoreGive(audioMutex);
+	return true;
+}
+
 //===== NETWORK TASK (TASK CHÍNH) =====
 static void wsTask(void *pvParameters)
 {
