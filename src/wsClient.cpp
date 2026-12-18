@@ -373,6 +373,15 @@ static void dropTransport()
     began = false;
 }
 
+static void wsTaskRecoverTransport()
+{
+	if (!transportResetRequested.load())
+		return;
+
+	dropTransport();
+	transportResetRequested.exchange(false);
+}
+
 // === XỬ LÝ TÍN HIỆU audio_start ===
 static void wsTaskAudioStart(ControlMsg m, int32_t &lastStartedTurn)
 {
@@ -385,6 +394,7 @@ static void wsTaskAudioStart(ControlMsg m, int32_t &lastStartedTurn)
 	bool validBegin = connected.load() &&
 					audioTurn == m.turn &&
 					audioPhase == AudioPhase::Opening &&
+					!transportResetRequested.load() &&
 					failedAudioTurn.load() != m.turn;
 	xSemaphoreGive(audioMutex);
 	if (m.turn <= lastStartedTurn || !validBegin)
@@ -411,6 +421,7 @@ static void wsTaskAudioStart(ControlMsg m, int32_t &lastStartedTurn)
 	bool validAfterCancel = connected.load() &&
 					audioTurn == m.turn &&
 					audioPhase == AudioPhase::Opening &&
+					!transportResetRequested.load() &&
 					failedAudioTurn.load() != m.turn;
 
 	xSemaphoreGive(audioMutex);
@@ -437,6 +448,7 @@ static void wsTaskAudioStart(ControlMsg m, int32_t &lastStartedTurn)
 	bool validAfterStart = connected.load() &&
 					audioTurn == m.turn &&
 					audioPhase == AudioPhase::Opening &&
+					!transportResetRequested.load() &&
 					failedAudioTurn.load() != m.turn;
 
 	if (validAfterStart)
@@ -529,7 +541,9 @@ static void wsTaskPumpAudio(uint8_t *chunk, size_t chunkSize)
 	}
 	else dropTransport();
 
-	if (!began || !connected.load())
+	if (!began ||
+		!connected.load() ||
+		transportResetRequested.load())
 		return;
 
 	// Lượt lỗi
@@ -663,10 +677,7 @@ static void wsTask(void *pvParameters)
 	{
 		// === NỐI, NGẮT, GIỮ WS ===
 		wsTaskConnection();
-		if (transportResetRequested.exchange(false))
-		{
-			dropTransport();
-		}
+		wsTaskRecoverTransport();
 
 		// === XỬ LÝ TÍN HIỆU ĐIỀU KHIỂN ===
 		if (began && connected.load())
@@ -683,8 +694,7 @@ static void wsTask(void *pvParameters)
 			}
 		}
 
-		if (transportResetRequested.exchange(false))
-			dropTransport();
+		wsTaskRecoverTransport();
 
 		// === TRUYỀN PCM / LỆNH KẾT THÚC ===
 		if (began && connected.load())
