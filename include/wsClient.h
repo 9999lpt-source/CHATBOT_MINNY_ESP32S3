@@ -34,7 +34,7 @@ bool wsSendControl(ClientMsg type, int32_t turn); // false: chưa nối / queue 
 bool wsBeginAudio(int32_t turn); // [MIC] Chuẩn bị cục bộ và yêu cầu mở lượt
 bool wsAudioReady(int32_t turn); // [MIC] Kiểm tra có thể đẩy PCM không
 bool wsPushAudio(const uint8_t *data, size_t len, int32_t turn, WsPushError* error = nullptr);	// [MIC] đẩy PCM vào streamBuffer 
-bool wsEndAudio(int32_t turn); // [MIC] Báo ngừng nhận mới, giữ PCM cũ để 
+bool wsEndAudio(int32_t turn); // [MIC] Ngừng nhận PCM mới, xả hết PCM còn lại.
 bool wsCancelAudio(int32_t turn); // [MIC] Hủy lượt thu cục bộ, xóa PCM tồn 
 void wsFlagAudioFailure(int32_t turn); // Đánh dấu lượt lỗi
 
