@@ -466,6 +466,7 @@ static void wsTaskPumpAudio(uint8_t *chunk, size_t chunkSize)
     size_t n = 0;
     int32_t turn = NO_TURN;
     bool broken = false;
+	bool resetPCM = false;
     bool endReady = false;
 
 	// Điều kiện đọc và gửi PCM
@@ -479,7 +480,11 @@ static void wsTaskPumpAudio(uint8_t *chunk, size_t chunkSize)
 			bool canPump = (audioPhase == AudioPhase::Streaming ||
 							audioPhase == AudioPhase::Draining) &&
 							(turn == networkTurn);
-			if (!broken && canPump)
+			if (broken)
+			{
+				resetPCM = resetLocalAudioLocked();
+			}
+			else if (!broken && canPump)
 			{
 				n = xStreamBufferReceive(audioStream, chunk, chunkSize, 0);
 				endReady = (n == 0 && audioPhase == AudioPhase::Draining);
@@ -489,16 +494,22 @@ static void wsTaskPumpAudio(uint8_t *chunk, size_t chunkSize)
 	}
 	else dropTransport();
 
-	if (!began && !connected)
+	if (!began || !connected)
 		return;
 
 	// Lượt lỗi
 	if (broken)
 	{
-		if (networkTurn == turn)
-		// Đã gửi audio_start
+		if (!resetPCM)
 		{
-			if (!resetLocalAudio() || !sendControlNow(ClientMsg::Cancel, turn))
+			networkTurn = NO_TURN;
+			dropTransport();
+			return;
+		}
+
+		if (networkTurn != NO_TURN)
+		{
+			if (!sendControlNow(ClientMsg::Cancel, networkTurn))
 			{
 				networkTurn = NO_TURN;
 				dropTransport();
@@ -506,19 +517,10 @@ static void wsTaskPumpAudio(uint8_t *chunk, size_t chunkSize)
 			}
 			networkTurn = NO_TURN;
 		}
-		else
-		// Chưa gửi audio_start
-		{
-			if (!resetLocalAudio())
-			{
-				dropTransport();
-				return;
-			}
-		}
 	}
-	
-	// Lượt cũ bị thay thế
-	else if (networkTurn != turn && networkTurn != NO_TURN)
+
+	// Lượt cũ bị thay thế trên đường truyền
+	else if (networkTurn != NO_TURN && networkTurn != turn)
 	{
 		if (!sendControlNow(ClientMsg::Cancel, networkTurn))
 		{
