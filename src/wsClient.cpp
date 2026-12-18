@@ -13,9 +13,10 @@ static WebSocketsClient ws;
 static WsStatusCallback statusCallback = NULL;
 static WsMessageCallback messageCallback = NULL;
 
-static std::atomic<bool> wantConnected{false};
-static bool began = false;
-static std::atomic<bool> connected{false};
+static std::atomic<bool> wantConnected{false};	// Ý định muốn nối/ngắt
+static bool began = false;						// Trạng thái khởi tạo của ws.begin()/beginSSL()
+static std::atomic<bool> connected{false};		// Đã kết nối, sẵn sàng sử dụng
+static bool transportResetRequested = false;	// Yêu cầu ngắt để nối lại sau khi nối không thành công
 
 //===== BỘ NHỚ ĐỆM ÂM THANH =====
 static uint8_t* audioStorage = nullptr; 			// Con trỏ đến vùng chứa PCM trong PSRAM
@@ -243,6 +244,7 @@ static void setConnected(bool value)
 		if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(audio::MIC_MUTEX_WAIT_MS)) != pdTRUE)
 		{
 			Serial.println("[WS] chiem mutex khi noi that bai");
+			transportResetRequested = true;
 			return;
 		}
 		xQueueReset(ctrlQueue);
@@ -251,6 +253,7 @@ static void setConnected(bool value)
 		{
 			xSemaphoreGive(audioMutex);
 			Serial.println("[WS] reset audio khi noi that bai");
+			transportResetRequested = true;
 			return;
 		}
 		connected.store(true);
@@ -274,7 +277,7 @@ static void setConnected(bool value)
 		{
 			Serial.println("[WS] chiem mutex khi ngat that bai");
 		}
-		
+
 		if (statusCallback != NULL)
 			statusCallback(WsStatus::Disconnected);
 	}
@@ -651,6 +654,11 @@ static void wsTask(void *pvParameters)
 	{
 		// === NỐI, NGẮT, GIỮ WS ===
 		wsTaskConnection();
+		if (transportResetRequested)
+		{
+			transportResetRequested = false;
+			dropTransport();
+		}
 
 		// === XỬ LÝ TÍN HIỆU ĐIỀU KHIỂN ===
 		if (began && connected.load())
