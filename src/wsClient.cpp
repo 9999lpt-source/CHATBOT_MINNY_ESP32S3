@@ -338,21 +338,88 @@ static void dropTransport()
 // === XỬ LÝ TÍN HIỆU audio_start ===
 static void wsTaskAudioStart(ControlMsg m, int32_t &lastStartedTurn)
 {
-	if (m.turn > lastStartedTurn)
+	// Kiểm tra tín hiệu AudioStart
+	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(20)) != pdTRUE)
 	{
-		if (!resetLocalAudio() || !sendControlNow(ClientMsg::AudioStart, m.turn))
-			dropTransport();
-		else
+		dropTransport();
+		return;
+	}
+	bool validBegin = connected &&
+					audioTurn == m.turn &&
+					audioPhase == AudioPhase::Opening &&
+					failedAudioTurn.load() != m.turn;
+	xSemaphoreGive(audioMutex);
+	if (m.turn <= lastStartedTurn || !validBegin)
+		return;
+
+	// Kiểm tra NetworkTurn
+	if (networkTurn != NO_TURN)
+	{
+		if (!sendControlNow(ClientMsg::Cancel, networkTurn))
 		{
-			lastStartedTurn = m.turn;
-			if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(20)) == pdTRUE)
-			{
-				audioTurn = m.turn;
-				audioPhase = AudioPhase::Streaming;
-				xSemaphoreGive(audioMutex);
-			}
-			else dropTransport();
+			networkTurn = NO_TURN;
+			dropTransport();
+			return;
 		}
+		networkTurn = NO_TURN;
+	}
+
+	// Kiểm tra lại sau khi gửi Cancel
+	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(20)) != pdTRUE)
+	{
+		dropTransport();
+		return;
+	}
+	bool validAfterCancel = connected &&
+					audioTurn == m.turn &&
+					audioPhase == AudioPhase::Opening &&
+					failedAudioTurn.load() != m.turn;
+
+	xSemaphoreGive(audioMutex);
+	if (!validAfterCancel)
+		return;
+
+	// Gửi audio_start
+	if (!sendControlNow(ClientMsg::AudioStart, m.turn))
+	{
+		dropTransport();
+		return;
+	}
+
+	networkTurn = m.turn;
+	lastStartedTurn = m.turn;
+
+	// Kiểm tra sau khi gửi audio_start
+	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(20)) != pdTRUE)
+	{
+		networkTurn = NO_TURN;
+		dropTransport();
+		return;
+	}
+	bool validAfterStart = connected &&
+					audioTurn == m.turn &&
+					audioPhase == AudioPhase::Opening &&
+					failedAudioTurn.load() != m.turn;
+
+	if (validAfterStart)
+	{
+		// Cập nhật audioPhase
+		audioPhase = audioEndRequested ?
+					AudioPhase::Draining :
+					AudioPhase::Streaming;
+	}
+
+	xSemaphoreGive(audioMutex);
+
+	if (!validAfterStart)
+	{
+		if (!sendControlNow(ClientMsg::Cancel, networkTurn))
+		{
+			networkTurn = NO_TURN;
+			dropTransport();
+			return;
+		}
+		networkTurn = NO_TURN;
 	}
 }
 
