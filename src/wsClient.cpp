@@ -466,7 +466,7 @@ static void wsTaskPumpAudio(uint8_t *chunk, size_t chunkSize)
     size_t n = 0;
     int32_t turn = NO_TURN;
     bool broken = false;
-	bool resetPCM = false;
+	bool resetOk = false;
     bool endReady = false;
 
 	// Điều kiện đọc và gửi PCM
@@ -482,9 +482,9 @@ static void wsTaskPumpAudio(uint8_t *chunk, size_t chunkSize)
 							(turn == networkTurn);
 			if (broken)
 			{
-				resetPCM = resetLocalAudioLocked();
+				resetOk = resetLocalAudioLocked();
 			}
-			else if (!broken && canPump)
+			else if (canPump)
 			{
 				n = xStreamBufferReceive(audioStream, chunk, chunkSize, 0);
 				endReady = (n == 0 && audioPhase == AudioPhase::Draining);
@@ -500,7 +500,7 @@ static void wsTaskPumpAudio(uint8_t *chunk, size_t chunkSize)
 	// Lượt lỗi
 	if (broken)
 	{
-		if (!resetPCM)
+		if (!resetOk)
 		{
 			networkTurn = NO_TURN;
 			dropTransport();
@@ -538,22 +538,32 @@ static void wsTaskPumpAudio(uint8_t *chunk, size_t chunkSize)
 			dropTransport();
 	}
 
-	 // 3. Gửi PCM xong
+	 // Gửi PCM xong
 	else if (endReady)
 	{
-		// Kiểm tra lần cuối
-		if (failedAudioTurn.load() == turn)
-		{
-			if (!resetLocalAudio()||!sendControlNow(ClientMsg::Cancel, turn))
-				dropTransport();
-		}
-		// Gửi audio_end
-		else if (!sendControlNow(ClientMsg::AudioEnd, turn))
-			dropTransport();
+		ClientMsg msg = (failedAudioTurn.load() == turn) ?
+						ClientMsg::Cancel :
+						ClientMsg::AudioEnd;
 
-		// Reset trạng thái, buffer
-		else if(!resetLocalAudio())
-    		dropTransport();
+		if (!sendControlNow(msg, turn))
+		{
+			networkTurn = NO_TURN;
+			dropTransport();
+			return;
+		}
+		networkTurn = NO_TURN;
+
+		bool endResetOk = false;
+		if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(20)) == pdTRUE)
+		{
+			if (turn == audioTurn)
+				endResetOk = resetLocalAudioLocked();
+			else
+				endResetOk = true;
+			xSemaphoreGive(audioMutex);
+		}
+		if (!endResetOk)
+			dropTransport();
 	}
 }
 
