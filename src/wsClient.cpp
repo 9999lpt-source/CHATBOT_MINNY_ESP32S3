@@ -244,7 +244,7 @@ static void setConnected(bool value)
 	// Kết nối
 	if (value)
 	{
-		if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(audio::MIC_MUTEX_WAIT_MS)) != pdTRUE)
+		if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(20)) != pdTRUE)
 		{
 			Serial.println("[WS] chiem mutex khi noi that bai");
 			transportResetRequested = true;
@@ -270,7 +270,7 @@ static void setConnected(bool value)
 	else 
 	{
 		connected.store(false);
-		if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(audio::MIC_MUTEX_WAIT_MS)) == pdTRUE)
+		if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(20)) == pdTRUE)
 		{
 			xQueueReset(ctrlQueue);
 			if (!resetLocalAudioLocked())
