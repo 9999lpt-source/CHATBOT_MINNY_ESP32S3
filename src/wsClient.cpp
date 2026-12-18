@@ -515,6 +515,9 @@ static void wsTaskPumpAudio(uint8_t *chunk, size_t chunkSize)
 			{
 				n = xStreamBufferReceive(audioStream, chunk, chunkSize, 0);
 				endReady = (n == 0 && audioPhase == AudioPhase::Draining);
+
+				if (endReady)
+					resetOk = resetLocalAudioLocked();
 			}
 		}
 		xSemaphoreGive(audioMutex);
@@ -568,6 +571,12 @@ static void wsTaskPumpAudio(uint8_t *chunk, size_t chunkSize)
 	 // Gửi PCM xong
 	else if (endReady)
 	{
+		if (!resetOk)
+		{
+			dropTransport();
+			return;
+		}
+
 		ClientMsg msg = (failedAudioTurn.load() == turn) ?
 						ClientMsg::Cancel :
 						ClientMsg::AudioEnd;
@@ -579,18 +588,6 @@ static void wsTaskPumpAudio(uint8_t *chunk, size_t chunkSize)
 			return;
 		}
 		networkTurn = NO_TURN;
-
-		bool endResetOk = false;
-		if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(20)) == pdTRUE)
-		{
-			if (turn == audioTurn)
-				endResetOk = resetLocalAudioLocked();
-			else
-				endResetOk = true;
-			xSemaphoreGive(audioMutex);
-		}
-		if (!endResetOk)
-			dropTransport();
 	}
 }
 
