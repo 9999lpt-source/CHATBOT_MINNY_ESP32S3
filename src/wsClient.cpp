@@ -241,7 +241,10 @@ static void setConnected(bool value)
 	if (value)
 	{
 		if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(audio::MIC_MUTEX_WAIT_MS)) != pdTRUE)
+		{
+			Serial.println("[WS] chiem mutex khi noi that bai");
 			return;
+		}
 		xQueueReset(ctrlQueue);
 
 		if (!resetLocalAudioLocked())
@@ -252,23 +255,28 @@ static void setConnected(bool value)
 		}
 		connected.store(true);
 		xSemaphoreGive(audioMutex);
-		statusCallback(WsStatus::Connected);
+
+		if (statusCallback != NULL)
+			statusCallback(WsStatus::Connected);
 	}
 	// ngắt kết nối
 	else 
 	{
 		connected.store(false);
-		if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(audio::MIC_MUTEX_WAIT_MS)) != pdTRUE)
-			return;
-		xQueueReset(ctrlQueue);
-		if (!resetLocalAudioLocked())
+		if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(audio::MIC_MUTEX_WAIT_MS)) == pdTRUE)
 		{
+			xQueueReset(ctrlQueue);
+			if (!resetLocalAudioLocked())
+				Serial.println("[WS] reset audio khi ngat that bai");
 			xSemaphoreGive(audioMutex);
-			Serial.println("[WS] reset audio khi ngat that bai");
-			return;
 		}
-		xSemaphoreGive(audioMutex);
-		statusCallback(WsStatus::Disconnected);
+		else
+		{
+			Serial.println("[WS] chiem mutex khi ngat that bai");
+		}
+		
+		if (statusCallback != NULL)
+			statusCallback(WsStatus::Disconnected);
 	}
 }
 
