@@ -594,6 +594,30 @@ bool wsEndAudio(int32_t turn)
 	return true;
 }
 
+// === HỦY LƯỢT THU CỤC BỘ (thay cho wsTaskCancel)
+bool wsCancelAudio(int32_t turn)
+{
+	if (turn < 0 ||
+		audioMutex == nullptr ||
+		audioStream == nullptr ||
+		ctrlQueue == NULL)
+		return false;
+
+
+	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(audio::MIC_MUTEX_WAIT_MS)) != pdTRUE)
+		return false;
+
+	if (!connected ||turn != audioTurn || audioPhase == AudioPhase::Waiting)
+	{
+		xSemaphoreGive(audioMutex);
+		return false;
+	}
+
+	bool resetOk = resetLocalAudioLocked();
+	xSemaphoreGive(audioMutex);
+	return resetOk;
+}
+
 //===== NETWORK TASK (TASK CHÍNH) =====
 static void wsTask(void *pvParameters)
 {

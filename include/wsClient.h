@@ -31,11 +31,11 @@ void wsStop();	// muốn ngắt (chỉ gắn cờ)
 
 bool wsSendControl(ClientMsg type, int32_t turn); // false: chưa nối / queue đầy
 
-bool wsAudioReady(int32_t turn); // sẵn sàng nhận PCM
-bool wsBeginAudio(int32_t turn); // Chuẩn bị cục bộ và yêu cầu mở lượt
-bool wsPushAudio(const uint8_t *data, size_t len, int32_t turn, WsPushError* error = nullptr);	// Nhận PCM (TRUE: toàn bô PCM -> khung)
-bool wsEndAudio(int32_t turn);
-
-void wsFlagAudioFailure(int32_t turn);
+bool wsBeginAudio(int32_t turn); // [MIC] Chuẩn bị cục bộ và yêu cầu mở lượt
+bool wsAudioReady(int32_t turn); // [MIC] Kiểm tra có thể đẩy PCM không
+bool wsPushAudio(const uint8_t *data, size_t len, int32_t turn, WsPushError* error = nullptr);	// [MIC] đẩy PCM vào streamBuffer 
+bool wsEndAudio(int32_t turn); // [MIC] Báo ngừng nhận mới, giữ PCM cũ để 
+bool wsCancelAudio(int32_t turn); // [MIC] Hủy lượt thu cục bộ, xóa PCM tồn 
+void wsFlagAudioFailure(int32_t turn); // Đánh dấu lượt lỗi
 
 #endif // WS_CLIENT_H
