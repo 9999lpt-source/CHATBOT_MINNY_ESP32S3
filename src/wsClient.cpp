@@ -193,7 +193,7 @@ bool wsBeginAudio(int32_t turn)
 		return false;
 	}
 
-	if (!xQueueSend(ctrlQueue, &turn, 0) != pdTRUE)
+	if (xQueueSend(ctrlQueue, &turn, 0) != pdTRUE)
 	{
 		xSemaphoreGive(audioMutex);
 		return false;
