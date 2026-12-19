@@ -115,7 +115,7 @@ bool wsPushAudio(const uint8_t *data, size_t len, int32_t turn,  WsPushError* er
 	if (audioMutex == nullptr || audioStream == nullptr)
 		return fail(WsPushError::NotInitialized);
 	
-	// 2. chiếm quyền truy cập không chờ đợi (audioMutex, 0)
+	// 2. chiếm quyền truy cập mutex
 	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(audio::MIC_MUTEX_WAIT_MS)) != pdTRUE)
 	{
 		markAudioFailure(turn);

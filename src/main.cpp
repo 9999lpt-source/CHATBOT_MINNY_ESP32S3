@@ -440,9 +440,32 @@ static void onMicFrame(const int16_t *samples, size_t count)
             int32_t newTurn = turnCounter.fetch_add(1) + 1;
             if (wsBeginAudio(newTurn))
             {
+                uint32_t preRollValid = preRollGetValidFrames();
+                for (size_t i = 0; i < preRollValid; i++)
+                {
+                    const int16_t* frame = preRollGetFrame(i);
+                    WsPushError pushError = WsPushError::None;
+                    bool pushed = wsPushAudio(reinterpret_cast<const uint8_t*>(frame),
+                                            audio::FRAME_SAMPLES * sizeof(int16_t),
+                                            newTurn,
+                                            &pushError);
+                    if (!pushed)
+                    {
+                        finishTurn(newTurn, false, MicResultReason::PushFailed, pushError);
+                        wsFlagAudioFailure(newTurn);
+                        wsCancelAudio(newTurn);
+                        sessionActive = false;
+                        vadReset();
+                        preRollReset();
+                        return;
+                    }
+                    framesSent++;
+                }
+                preRollReset();
                 activeTurn = newTurn;
                 framesSent = 0;
                 captureStartMs = millis();
+                return;
             }
             else
             {
