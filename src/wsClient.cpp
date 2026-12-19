@@ -63,6 +63,16 @@ static void markAudioFailure(int32_t turn)
 		if (failedAudioTurn.compare_exchange_weak(previous, turn)) break;
 }
 
+
+// ===== HÀM KIỂM TRA THỜI GIAN CHỜ TRONG OPENING (KHÔNG TỰ GIỮ MUTEX) =====
+static bool isOpeningTimeOutLocked()
+{
+	bool isOpening = audioPhase == AudioPhase::Opening;
+	bool isTimeOut = (uint32_t)(millis() - audioOpeningSinceMs)
+					>= net::WS_OPENING_TIMEOUT_MS;
+	return isOpening && isTimeOut;
+}
+
 // ===== HÀM KIỂM TRA ĐIỀU KIỆN NHẬN PCM =====
 static bool canAcceptAudioLocked(int32_t turn)
 {
@@ -524,6 +534,8 @@ static void wsTaskPumpAudio(uint8_t *chunk, size_t chunkSize)
 		
 		if (audioPhase != AudioPhase::Waiting)
 		{
+			if (isOpeningTimeOutLocked())
+				markAudioFailure(turn);
 			broken = (failedAudioTurn.load() == turn);
 			bool canPump = (audioPhase == AudioPhase::Streaming ||
 							audioPhase == AudioPhase::Draining) &&
