@@ -440,10 +440,34 @@ static void onMicFrame(const int16_t *samples, size_t count)
             int32_t newTurn = turnCounter.fetch_add(1) + 1;
             if (wsBeginAudio(newTurn))
             {
+                activeTurn = newTurn;
+                framesSent = 0;
+                captureStartMs = millis();
+
                 uint32_t preRollValid = preRollGetValidFrames();
+                if (preRollValid==0)
+                {
+                    wsFlagAudioFailure(newTurn);
+                    wsCancelAudio(newTurn);
+                    activeTurn = NO_TURN;;
+                    vadReset();
+                    preRollReset();
+                    return;
+                }
+
                 for (size_t i = 0; i < preRollValid; i++)
                 {
                     const int16_t* frame = preRollGetFrame(i);
+                    if (frame == nullptr)
+                    {
+                        wsFlagAudioFailure(newTurn);
+                        wsCancelAudio(newTurn);
+                        activeTurn = NO_TURN;
+                        sessionActive = false;
+                        vadReset();
+                        preRollReset();
+                    }
+                    
                     WsPushError pushError = WsPushError::None;
                     bool pushed = wsPushAudio(reinterpret_cast<const uint8_t*>(frame),
                                             audio::FRAME_SAMPLES * sizeof(int16_t),
@@ -454,6 +478,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
                         finishTurn(newTurn, false, MicResultReason::PushFailed, pushError);
                         wsFlagAudioFailure(newTurn);
                         wsCancelAudio(newTurn);
+                        activeTurn = NO_TURN;
                         sessionActive = false;
                         vadReset();
                         preRollReset();
@@ -462,9 +487,6 @@ static void onMicFrame(const int16_t *samples, size_t count)
                     framesSent++;
                 }
                 preRollReset();
-                activeTurn = newTurn;
-                framesSent = 0;
-                captureStartMs = millis();
                 return;
             }
             else
