@@ -230,10 +230,10 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
         return;
 
     // Chạy pre roll
-    VadStatus vadStatusBefore = vadGetStatus();
-    VadState vadStateBefore = vadStatusBefore.state;
+    VadStatus status = vadGetStatus();
+    VadState state = status.state;
 
-    if (vadStateBefore == VadState::Listening || vadStateBefore == VadState::Candidate)
+    if (state == VadState::Listening || state == VadState::Candidate)
     {
         if(!preRollPushFrame(samples, count))
         {
@@ -326,7 +326,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
     static uint32_t framesSent = 0;         // Số khung PCM đã đẩy đi trong lượt
     static uint32_t captureStartMs = 0;     // Mốc thời gian bắt đầu đẩy khung đầu tiên
 
-    //hoan tat bao cao 1 luot, khong gui mang
+    // Hoàn tất báo cáo lượt, không gửi mạng
     auto finishTurn = [&](int32_t turn, bool ok, MicResultReason reason, WsPushError pushError)
     {
         MicResult result = {
@@ -340,6 +340,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
         publishMicResult(result);
     };
 
+    // Reset Turn cục bộ khi bị lỗi
     auto resetTurn = [&]()
     {
         activeTurn = NO_TURN;
@@ -368,7 +369,6 @@ static void onMicFrame(const int16_t *samples, size_t count)
             finishTurn(activeTurn, false, MicResultReason::Replaced, WsPushError::None);
             if (!wsCancelAudio(activeTurn))
                  wsFlagAudioFailure(activeTurn);
-            activeTurn = NO_TURN;
         }
         resetTurn();
         activeRequest = req;
@@ -386,7 +386,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
     if ((uint32_t)(millis() - guardStartedMs) < audio::BUTTON_AUDIO_GUARD_MS)
         return;
 
-    // Bắt đầu phiên nói mới 
+    // Bắt đầu phiên nói mới
     if (!calibrating)
     {
         vadStartCalibration();
@@ -401,18 +401,17 @@ static void onMicFrame(const int16_t *samples, size_t count)
             finishTurn(activeTurn, false, MicResultReason::InvalidFrame, WsPushError::None);
             wsFlagAudioFailure(activeTurn);
             wsCancelAudio(activeTurn);
-            activeTurn = NO_TURN;
         }
         resetTurn();
         return;
     }
 
     // Đẩy PCM
-    VadStatus vadStatusBefore = vadGetStatus();
-    VadState vadStateBefore = vadStatusBefore.state;
+    VadStatus status = vadGetStatus();
+    VadState state = status.state;
 
-    if (vadStateBefore == VadState::Listening ||
-        vadStateBefore == VadState::Candidate)
+    if (state == VadState::Listening ||
+        state == VadState::Candidate)
     {
         if (!preRollPushFrame(samples, count))
         {
@@ -423,6 +422,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
 
     VadEvent event = vadProcessFrame(samples, count);
 
+    // Lỗi khung
     if (event == VadEvent::InvalidFrame)
     {
         if (activeTurn != NO_TURN)
@@ -434,7 +434,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
         return;
     }
 
-    // Phát hiện giọng nói
+    // Phát hiện giọng nói, gửi PCM trong pre-roll
     if (event == VadEvent::SpeechStart)
     {
         if (activeTurn == NO_TURN)
@@ -491,6 +491,26 @@ static void onMicFrame(const int16_t *samples, size_t count)
                 return;
             }
         }
+    }
+
+    // Tiếp tục live PCM
+    if (activeTurn != NO_TURN && state == VadState::Speaking)
+    {
+        WsPushError pushError = WsPushError::None;
+        bool pushed = wsPushAudio(reinterpret_cast<const uint8_t*>(samples),
+                                audio::FRAME_SAMPLES * sizeof(int16_t),
+                                activeTurn,
+                                &pushError);
+
+        if (!pushed)
+        {
+            finishTurn(activeTurn, false, MicResultReason::PushFailed, pushError);
+            wsFlagAudioFailure(activeTurn);
+            wsCancelAudio(activeTurn);
+            resetTurn();
+            return;
+        }
+        framesSent++;
     }
 
     bool terminalVadEvent = (event == VadEvent::NoSpeech
