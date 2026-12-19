@@ -341,7 +341,7 @@ static void onWsEvent(WStype_t type, uint8_t *payload, size_t length)
 }
 
 // ===== CÁC HÀM CON TRONG wsTask() =====
-// === TRẠNG THÁI KẾT NỐI WS =====
+// ===== TRẠNG THÁI KẾT NỐI WS =======
 static void wsTaskConnection()
 {
 	bool want = wantConnected.load();
@@ -367,12 +367,14 @@ static void wsTaskConnection()
 		ws.loop();
 }
 
+// ===== KẾT THÚC PHIÊN KẾT NỐI KHI LỖI =====
 static void dropTransport()
 {
     failTransport();
     began = false;
 }
 
+// ===== NGẮT ĐỂ KẾT NỐI LẠI KHI LỖI =====
 static void wsTaskRecoverTransport()
 {
 	if (!transportResetRequested.load())
@@ -476,7 +478,7 @@ static void wsTaskAudioStart(ControlMsg m, int32_t &lastStartedTurn)
 	}
 }
 
-// === TRUYỀN PCM VÀ KẾT THÚC LƯỢT ===
+// ===== TRUYỀN PCM VÀ KẾT THÚC LƯỢT =====
 static void wsTaskPumpAudio(uint8_t *chunk, size_t chunkSize)
 {
     size_t n = 0;
@@ -584,7 +586,7 @@ static void wsTaskPumpAudio(uint8_t *chunk, size_t chunkSize)
 	}
 }
 
-// === HOÀN THÀNH CUNG CẤP PCM (thay cho wsTaskAudioEnd) ===
+// ===== HOÀN THÀNH CUNG CẤP PCM  =====
 bool wsEndAudio(int32_t turn)
 {
 	if (turn < 0 ||
@@ -611,7 +613,7 @@ bool wsEndAudio(int32_t turn)
 	return true;
 }
 
-// === HỦY LƯỢT THU CỤC BỘ (thay cho wsTaskCancel)
+// ===== HỦY LƯỢT THU CỤC BỘ =====
 bool wsCancelAudio(int32_t turn)
 {
 	if (turn < 0 ||
@@ -664,15 +666,6 @@ static void wsTask(void *pvParameters)
 					wsTaskAudioStart(m, lastStartedTurn);
 				}
 			}
-			// if (xQueueReceive(ctrlQueue, &m, 0) == pdTRUE)
-			// {
-			// 	if (m.type == ClientMsg::AudioStart)
-			// 		wsTaskAudioStart(m, lastStartedTurn);
-			// 	else if (m.type == ClientMsg::AudioEnd)
-			// 		wsTaskAudioEnd(m);
-			// 	else if (m.type == ClientMsg::Cancel)
-			// 		wsTaskCancel(m);
-			// }
 		}
 
 		wsTaskRecoverTransport();
@@ -799,12 +792,3 @@ void initWs(WsStatusCallback onStatus, WsMessageCallback onMessage)
 void wsStart() { wantConnected.store(true); }
 // ===== NGẮT KẾT NỐI SERVER =====
 void wsStop() { wantConnected.store(false); }
-
-// ===== LƯU TIN VÀO QUEUE =====
-bool wsSendControl(ClientMsg type, int32_t turn)
-{
-	if (ctrlQueue == NULL || !connected.load())
-		return false;
-	ControlMsg m = {type, turn};
-	return xQueueSend(ctrlQueue, &m, 0) == pdTRUE;
-}

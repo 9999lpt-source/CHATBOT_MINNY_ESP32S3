@@ -83,7 +83,7 @@ static void onButtonPress()
 	int32_t turn = turnCounter + 1;
 	turnCounter = turn;
 
-	if (!wsSendControl(ClientMsg::AudioStart, turn))
+	if (!wsBeginAudio(turn))
 		return;
         
     requestedMicTurn = turn;
@@ -420,7 +420,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
     if (framesSent < audio::MIC_TEST_FRAMES)
         return;
 
-    bool ended = wsSendControl(ClientMsg::AudioEnd, activeTurn);
+    bool ended = wsEndAudio(activeTurn);
     if (!ended)
         wsFlagAudioFailure(activeTurn);
 
