@@ -44,7 +44,7 @@ static SemaphoreHandle_t audioMutex = nullptr;
 static std::atomic<int32_t> failedAudioTurn(NO_TURN);
 
 
-//===== CẤU TRÚC CLIENT MESSAGE =====
+//===== HÀNG ĐỢI TURN =====
 static QueueHandle_t ctrlQueue = NULL;
 
 // ===== HÀM CHỐNG LỖI LƯỢT CŨ ĐÈ LỖI LƯỢT MỚI =====
@@ -586,8 +586,7 @@ bool wsEndAudio(int32_t turn)
 {
 	if (turn < 0 ||
 		audioMutex == nullptr ||
-		audioStream == nullptr ||
-		ctrlQueue == NULL)
+		audioStream == nullptr)
 		return false;
 
 	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(audio::MIC_MUTEX_WAIT_MS)) != pdTRUE)
@@ -613,10 +612,8 @@ bool wsCancelAudio(int32_t turn)
 {
 	if (turn < 0 ||
 		audioMutex == nullptr ||
-		audioStream == nullptr ||
-		ctrlQueue == NULL)
+		audioStream == nullptr)
 		return false;
-
 
 	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(audio::MIC_MUTEX_WAIT_MS)) != pdTRUE)
 		return false;
@@ -656,7 +653,7 @@ static void wsTask(void *pvParameters)
 			int32_t turn;
 			if (xQueueReceive(ctrlQueue, &turn, 0) == pdTRUE)
 			{
-					wsTaskAudioStart(turn, lastStartedTurn);
+				wsTaskAudioStart(turn, lastStartedTurn);
 			}
 		}
 
