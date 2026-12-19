@@ -65,7 +65,7 @@ namespace net
 	constexpr uint32_t WS_PONG_TIMEOUT_MS = 5000;	// Thời gian chờ pong tối đa
 	constexpr uint8_t WS_PONG_MISS_MAX = 2; 		// Trượt mấy lần thì ngắt
 
-	constexpr uint32_t WAIT_OPEN_TIMEOUT_MS = 2000;	// Thời gian chờ Opening tối đa
+	constexpr uint32_t WS_OPEN_TIMEOUT_MS = 2000;	// Thời gian chờ Opening tối đa
 } // namespace net
 
 // ===== TASK FreeRTOS =====
