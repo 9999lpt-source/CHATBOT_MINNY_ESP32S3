@@ -409,6 +409,7 @@ static void wsTaskAudioStart(ControlMsg m, int32_t &lastStartedTurn)
 					audioTurn == m.turn &&
 					audioPhase == AudioPhase::Opening &&
 					!transportResetRequested.load() &&
+					!isOpeningTimeOutLocked() &&
 					failedAudioTurn.load() != m.turn;
 	xSemaphoreGive(audioMutex);
 	if (m.turn <= lastStartedTurn || !validBegin)
@@ -436,6 +437,7 @@ static void wsTaskAudioStart(ControlMsg m, int32_t &lastStartedTurn)
 					audioTurn == m.turn &&
 					audioPhase == AudioPhase::Opening &&
 					!transportResetRequested.load() &&
+					!isOpeningTimeOutLocked() &&
 					failedAudioTurn.load() != m.turn;
 
 	xSemaphoreGive(audioMutex);
@@ -463,6 +465,7 @@ static void wsTaskAudioStart(ControlMsg m, int32_t &lastStartedTurn)
 					audioTurn == m.turn &&
 					audioPhase == AudioPhase::Opening &&
 					!transportResetRequested.load() &&
+					!isOpeningTimeOutLocked() &&
 					failedAudioTurn.load() != m.turn;
 
 	if (validAfterStart)
