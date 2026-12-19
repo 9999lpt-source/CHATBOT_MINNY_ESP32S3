@@ -340,6 +340,14 @@ static void onMicFrame(const int16_t *samples, size_t count)
         publishMicResult(result);
     };
 
+    auto resetTurn = [&]()
+    {
+        activeTurn = NO_TURN;
+        sessionActive = false;
+        vadReset();
+        preRollReset();
+    };
+
     // === test vad ===
     if (vad::DIAG_MODE)
     {   
@@ -367,9 +375,8 @@ static void onMicFrame(const int16_t *samples, size_t count)
         guardStartedMs = millis();
         calibrating = false;
         framesSent = 0;
-        captureStartMs = 0;
-        vadReset();
-        preRollReset();
+        resetTurn();
+        return;
     }
 
     if (!sessionActive)
@@ -396,9 +403,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
             wsCancelAudio(activeTurn);
             activeTurn = NO_TURN;
         }
-        sessionActive = false;
-        preRollReset();
-        vadReset();
+        resetTurn();
         return;
     }
 
@@ -425,10 +430,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
             wsFlagAudioFailure(activeTurn);
             wsCancelAudio(activeTurn);
         }
-        activeTurn = NO_TURN;
-        sessionActive = false;
-        vadReset();
-        preRollReset();
+        resetTurn();
         return;
     }
 
@@ -449,9 +451,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
                 {
                     wsFlagAudioFailure(newTurn);
                     wsCancelAudio(newTurn);
-                    activeTurn = NO_TURN;;
-                    vadReset();
-                    preRollReset();
+                    resetTurn();
                     return;
                 }
 
@@ -462,12 +462,10 @@ static void onMicFrame(const int16_t *samples, size_t count)
                     {
                         wsFlagAudioFailure(newTurn);
                         wsCancelAudio(newTurn);
-                        activeTurn = NO_TURN;
-                        sessionActive = false;
-                        vadReset();
-                        preRollReset();
+                        resetTurn();
+                        return;
                     }
-                    
+
                     WsPushError pushError = WsPushError::None;
                     bool pushed = wsPushAudio(reinterpret_cast<const uint8_t*>(frame),
                                             audio::FRAME_SAMPLES * sizeof(int16_t),
@@ -478,10 +476,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
                         finishTurn(newTurn, false, MicResultReason::PushFailed, pushError);
                         wsFlagAudioFailure(newTurn);
                         wsCancelAudio(newTurn);
-                        activeTurn = NO_TURN;
-                        sessionActive = false;
-                        vadReset();
-                        preRollReset();
+                        resetTurn();
                         return;
                     }
                     framesSent++;
@@ -492,9 +487,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
             else
             {
                 finishTurn(newTurn, false, MicResultReason::BeginFailed, WsPushError::None);
-                sessionActive = false;
-                vadReset();
-                preRollReset();
+                resetTurn();
                 return;
             }
         }
@@ -512,10 +505,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
         if (activeTurn != NO_TURN)
             if (!wsCancelAudio(activeTurn))
                 wsFlagAudioFailure(activeTurn);
-        activeTurn = NO_TURN;
-        sessionActive = false;
-        vadReset();
-        preRollReset();
+        resetTurn();
         return;
     }
 }
