@@ -26,7 +26,8 @@ enum class MicResultReason : uint8_t
     PushFailed = 2,
     EndFailed = 3,
     Replaced = 4,
-    BeginFailed = 5
+    BeginFailed = 5,
+    PreRollFailed = 6
 };
 
 struct MicResult
@@ -349,6 +350,30 @@ static void onMicFrame(const int16_t *samples, size_t count)
         preRollReset();
     };
 
+    // Đẩy PCM vào StreamBuffer
+    auto pushPcmFrame = [&](const int16_t* pcm, size_t sampleCount) -> bool
+    {
+        WsPushError pushError = WsPushError::None;
+        bool pushed = wsPushAudio(
+            reinterpret_cast<const uint8_t*>(pcm),
+            sampleCount * sizeof(int16_t),
+            activeTurn,
+            &pushError
+        );
+
+        if (!pushed)
+        {
+            if (!wsCancelAudio(activeTurn))
+                wsFlagAudioFailure(activeTurn);
+
+            finishTurn(activeTurn, false, MicResultReason::PushFailed, pushError);
+            resetTurn();
+            return false;
+        }
+        framesSent++;
+        return true;
+    };
+
     // === test vad ===
     if (vad::DIAG_MODE)
     {   
@@ -407,11 +432,11 @@ static void onMicFrame(const int16_t *samples, size_t count)
     }
 
     // Đẩy PCM
-    VadStatus status = vadGetStatus();
-    VadState state = status.state;
+    VadStatus statusBefore = vadGetStatus();
+    VadState stateBefore = statusBefore.state;
 
-    if (state == VadState::Listening ||
-        state == VadState::Candidate)
+    if (stateBefore == VadState::Listening ||
+        stateBefore == VadState::Candidate)
     {
         if (!preRollPushFrame(samples, count))
         {
@@ -449,6 +474,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
                 uint32_t preRollValid = preRollGetValidFrames();
                 if (preRollValid==0)
                 {
+                    finishTurn(newTurn, false, MicResultReason::PreRollFailed, WsPushError::None);
                     wsFlagAudioFailure(newTurn);
                     wsCancelAudio(newTurn);
                     resetTurn();
@@ -457,29 +483,8 @@ static void onMicFrame(const int16_t *samples, size_t count)
 
                 for (size_t i = 0; i < preRollValid; i++)
                 {
-                    const int16_t* frame = preRollGetFrame(i);
-                    if (frame == nullptr)
-                    {
-                        wsFlagAudioFailure(newTurn);
-                        wsCancelAudio(newTurn);
-                        resetTurn();
+                    if (!pushPcmFrame(preRollGetFrame(i), count))
                         return;
-                    }
-
-                    WsPushError pushError = WsPushError::None;
-                    bool pushed = wsPushAudio(reinterpret_cast<const uint8_t*>(frame),
-                                            audio::FRAME_SAMPLES * sizeof(int16_t),
-                                            newTurn,
-                                            &pushError);
-                    if (!pushed)
-                    {
-                        finishTurn(newTurn, false, MicResultReason::PushFailed, pushError);
-                        wsFlagAudioFailure(newTurn);
-                        wsCancelAudio(newTurn);
-                        resetTurn();
-                        return;
-                    }
-                    framesSent++;
                 }
                 preRollReset();
                 return;
@@ -494,23 +499,10 @@ static void onMicFrame(const int16_t *samples, size_t count)
     }
 
     // Tiếp tục live PCM
-    if (activeTurn != NO_TURN && state == VadState::Speaking)
+    if (activeTurn != NO_TURN && stateBefore == VadState::Speaking)
     {
-        WsPushError pushError = WsPushError::None;
-        bool pushed = wsPushAudio(reinterpret_cast<const uint8_t*>(samples),
-                                audio::FRAME_SAMPLES * sizeof(int16_t),
-                                activeTurn,
-                                &pushError);
-
-        if (!pushed)
-        {
-            finishTurn(activeTurn, false, MicResultReason::PushFailed, pushError);
-            wsFlagAudioFailure(activeTurn);
-            wsCancelAudio(activeTurn);
-            resetTurn();
+        if (!pushPcmFrame(samples, count))
             return;
-        }
-        framesSent++;
     }
 
     bool terminalVadEvent = (event == VadEvent::NoSpeech
