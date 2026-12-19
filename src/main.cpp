@@ -421,8 +421,10 @@ static void onMicFrame(const int16_t *samples, size_t count)
     if (event == VadEvent::InvalidFrame)
     {
         if (activeTurn != NO_TURN)
-        wsFlagAudioFailure(activeTurn);
-        wsCancelAudio(activeTurn);
+        {
+            wsFlagAudioFailure(activeTurn);
+            wsCancelAudio(activeTurn);
+        }
         activeTurn = NO_TURN;
         sessionActive = false;
         vadReset();
@@ -460,7 +462,8 @@ static void onMicFrame(const int16_t *samples, size_t count)
 
     if (terminalVadEvent)
     {
-        // finishTurn(activeTurn, true, MicResultReason::Success, WsPushError::None);
+        // Tam thoi huy Audio Turn.
+        // Xu ly AudioEnd va Rejected chinh thuc tai 4d-4.
         if (activeTurn != NO_TURN)
             if (!wsCancelAudio(activeTurn))
                 wsFlagAudioFailure(activeTurn);
