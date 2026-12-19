@@ -29,8 +29,6 @@ void initWs(WsStatusCallback onStatus, WsMessageCallback onMessage);
 void wsStart(); // muốn kết nói (chỉ gắn cờ)
 void wsStop();	// muốn ngắt (chỉ gắn cờ)
 
-bool wsSendControl(ClientMsg type, int32_t turn); // false: chưa nối / queue đầy
-
 bool wsBeginAudio(int32_t turn); // [MIC] Chuẩn bị cục bộ và yêu cầu mở lượt
 bool wsAudioReady(int32_t turn); // [MIC] Kiểm tra có thể đẩy PCM không
 bool wsPushAudio(const uint8_t *data, size_t len, int32_t turn, WsPushError* error = nullptr);	// [MIC] đẩy PCM vào streamBuffer 

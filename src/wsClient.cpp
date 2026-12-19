@@ -45,11 +45,6 @@ static std::atomic<int32_t> failedAudioTurn(NO_TURN);
 
 
 //===== CẤU TRÚC CLIENT MESSAGE =====
-struct ControlMsg
-{
-	ClientMsg type;
-	int32_t turn;
-};
 static QueueHandle_t ctrlQueue = NULL;
 
 // ===== HÀM CHỐNG LỖI LƯỢT CŨ ĐÈ LỖI LƯỢT MỚI =====
@@ -198,7 +193,7 @@ bool wsBeginAudio(int32_t turn)
 		return false;
 	}
 
-	if (!wsSendControl(ClientMsg::AudioStart, turn))
+	if (!xQueueSend(ctrlQueue, &turn, 0) != pdTRUE)
 	{
 		xSemaphoreGive(audioMutex);
 		return false;
@@ -385,7 +380,7 @@ static void wsTaskRecoverTransport()
 }
 
 // === XỬ LÝ TÍN HIỆU audio_start ===
-static void wsTaskAudioStart(ControlMsg m, int32_t &lastStartedTurn)
+static void wsTaskAudioStart(int32_t turn, int32_t &lastStartedTurn)
 {
 	// Kiểm tra tín hiệu AudioStart
 	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(20)) != pdTRUE)
@@ -394,13 +389,13 @@ static void wsTaskAudioStart(ControlMsg m, int32_t &lastStartedTurn)
 		return;
 	}
 	bool validBegin = connected.load() &&
-					audioTurn == m.turn &&
+					audioTurn == turn &&
 					audioPhase == AudioPhase::Opening &&
 					!transportResetRequested.load() &&
 					!isOpeningTimeOutLocked() &&
-					failedAudioTurn.load() != m.turn;
+					failedAudioTurn.load() != turn;
 	xSemaphoreGive(audioMutex);
-	if (m.turn <= lastStartedTurn || !validBegin)
+	if (turn <= lastStartedTurn || !validBegin)
 		return;
 
 	// Kiểm tra NetworkTurn
@@ -422,25 +417,25 @@ static void wsTaskAudioStart(ControlMsg m, int32_t &lastStartedTurn)
 		return;
 	}
 	bool validAfterCancel = connected.load() &&
-					audioTurn == m.turn &&
+					audioTurn == turn &&
 					audioPhase == AudioPhase::Opening &&
 					!transportResetRequested.load() &&
 					!isOpeningTimeOutLocked() &&
-					failedAudioTurn.load() != m.turn;
+					failedAudioTurn.load() != turn;
 
 	xSemaphoreGive(audioMutex);
 	if (!validAfterCancel)
 		return;
 
 	// Gửi audio_start
-	if (!sendControlNow(ClientMsg::AudioStart, m.turn))
+	if (!sendControlNow(ClientMsg::AudioStart, turn))
 	{
 		dropTransport();
 		return;
 	}
 
-	networkTurn = m.turn;
-	lastStartedTurn = m.turn;
+	networkTurn = turn;
+	lastStartedTurn = turn;
 
 	// Kiểm tra sau khi gửi audio_start
 	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(20)) != pdTRUE)
@@ -450,11 +445,11 @@ static void wsTaskAudioStart(ControlMsg m, int32_t &lastStartedTurn)
 		return;
 	}
 	bool validAfterStart = connected.load() &&
-					audioTurn == m.turn &&
+					audioTurn == turn &&
 					audioPhase == AudioPhase::Opening &&
 					!transportResetRequested.load() &&
 					!isOpeningTimeOutLocked() &&
-					failedAudioTurn.load() != m.turn;
+					failedAudioTurn.load() != turn;
 
 	if (validAfterStart)
 	{
@@ -658,13 +653,10 @@ static void wsTask(void *pvParameters)
 		// === XỬ LÝ TÍN HIỆU ĐIỀU KHIỂN ===
 		if (began && connected.load())
 		{
-			ControlMsg m;
-			if (xQueueReceive(ctrlQueue, &m, 0) == pdTRUE)
+			int32_t turn;
+			if (xQueueReceive(ctrlQueue, &turn, 0) == pdTRUE)
 			{
-				if (m.type == ClientMsg::AudioStart)
-				{
-					wsTaskAudioStart(m, lastStartedTurn);
-				}
+					wsTaskAudioStart(turn, lastStartedTurn);
 			}
 		}
 
@@ -738,7 +730,7 @@ void initWs(WsStatusCallback onStatus, WsMessageCallback onMessage)
 	}
 
 	// TẠO HÀNG ĐỢI
-	ctrlQueue = xQueueCreate(net::WS_CTRL_QUEUE_LEN, sizeof(ControlMsg));
+	ctrlQueue = xQueueCreate(net::WS_CTRL_QUEUE_LEN, sizeof(int32_t));
 	if (ctrlQueue != NULL) Serial.println("[WS] QUEUE OK");
 	else if (ctrlQueue == NULL)
 	{
@@ -792,12 +784,3 @@ void initWs(WsStatusCallback onStatus, WsMessageCallback onMessage)
 void wsStart() { wantConnected.store(true); }
 // ===== NGẮT KẾT NỐI SERVER =====
 void wsStop() { wantConnected.store(false); }
-
-// ===== LƯU TIN VÀO QUEUE =====
-bool wsSendControl(ClientMsg type, int32_t turn)
-{
-	if (ctrlQueue == NULL || !connected.load())
-		return false;
-	ControlMsg m = {type, turn};
-	return xQueueSend(ctrlQueue, &m, 0) == pdTRUE;
-}
