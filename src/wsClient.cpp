@@ -176,20 +176,6 @@ static bool resetLocalAudioLocked()
 	return ok == pdPASS;
 }
 
-// ===== RESET BỘ ĐỆM, TRẠNG THÁI (TỰ GIỮ MUTEX) =====
-static bool resetLocalAudio()
-{
-	if (audioMutex == nullptr)
-		return false;
-	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(20)) != pdTRUE)
-		return false;
-	
-	bool ok = resetLocalAudioLocked();
-	
-	xSemaphoreGive(audioMutex);
-	return ok;
-}
-
 // ===== HÀM CHUẨN BỊ CỤC BỘ VÀ YÊU CẦU MỞ LƯỢT =====
 bool wsBeginAudio(int32_t turn)
 {
@@ -490,37 +476,6 @@ static void wsTaskAudioStart(ControlMsg m, int32_t &lastStartedTurn)
 	}
 }
 
-// === XỬ LÝ TÍN HIỆU audio_end ===
-static void wsTaskAudioEnd(ControlMsg m)
-{
-	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(20)) == pdTRUE)
-	{
-		if (audioTurn == m.turn && audioPhase == AudioPhase::Streaming)
-			audioPhase = AudioPhase::Draining;
-		xSemaphoreGive(audioMutex);
-	}
-	else dropTransport();
-}
-
-// === XỬ LÝ TÍN HIỆU cancel ===
-static void wsTaskCancel(ControlMsg m)
-{
-	int32_t oldTurn = NO_TURN;
-	if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(20)) == pdTRUE)
-	{
-		if (audioTurn != NO_TURN && (m.turn == NO_TURN || m.turn == audioTurn))
-			oldTurn = audioTurn;
-		xSemaphoreGive(audioMutex);
-	}
-	else dropTransport();
-
-	if (oldTurn != NO_TURN && connected.load())
-	{
-		if (!resetLocalAudio() || !sendControlNow(ClientMsg::Cancel, oldTurn))
-			dropTransport();
-	}
-}
-
 // === TRUYỀN PCM VÀ KẾT THÚC LƯỢT ===
 static void wsTaskPumpAudio(uint8_t *chunk, size_t chunkSize)
 {
@@ -705,12 +660,19 @@ static void wsTask(void *pvParameters)
 			if (xQueueReceive(ctrlQueue, &m, 0) == pdTRUE)
 			{
 				if (m.type == ClientMsg::AudioStart)
+				{
 					wsTaskAudioStart(m, lastStartedTurn);
-				else if (m.type == ClientMsg::AudioEnd)
-					wsTaskAudioEnd(m);
-				else if (m.type == ClientMsg::Cancel)
-					wsTaskCancel(m);
+				}
 			}
+			// if (xQueueReceive(ctrlQueue, &m, 0) == pdTRUE)
+			// {
+			// 	if (m.type == ClientMsg::AudioStart)
+			// 		wsTaskAudioStart(m, lastStartedTurn);
+			// 	else if (m.type == ClientMsg::AudioEnd)
+			// 		wsTaskAudioEnd(m);
+			// 	else if (m.type == ClientMsg::Cancel)
+			// 		wsTaskCancel(m);
+			// }
 		}
 
 		wsTaskRecoverTransport();
