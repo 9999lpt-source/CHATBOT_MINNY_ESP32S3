@@ -175,6 +175,7 @@ static void onWsMessage(const ServerMessage &m)
 		break;
 	case ServerMsg::Error:
 		oledSetText(errorText(m.code));
+        break;
 	default:
 		break;
 	}

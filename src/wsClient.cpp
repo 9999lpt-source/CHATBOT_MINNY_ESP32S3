@@ -23,7 +23,7 @@ static uint8_t* audioStorage = nullptr; 			// Con trỏ đến vùng chứa PCM 
 static StaticStreamBuffer_t audioStruct;			// Cau truc quan ly
 static StreamBufferHandle_t audioStream = nullptr;	// Handle các Streambuffer sử dụng.
 
-static uint32_t audioOpeningSinceMs = 0; 			// Bộ đếm thời gian khi AudioPhase::Opening
+static uint32_t audioOpeningSinceMs = 0; 			// Mốc thời gian khi AudioPhase::Opening
 
 // TRạng thái PCM (chờ, gửi, xả)
 enum class AudioPhase : uint8_t
