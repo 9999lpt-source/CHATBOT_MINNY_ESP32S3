@@ -792,3 +792,12 @@ void initWs(WsStatusCallback onStatus, WsMessageCallback onMessage)
 void wsStart() { wantConnected.store(true); }
 // ===== NGẮT KẾT NỐI SERVER =====
 void wsStop() { wantConnected.store(false); }
+
+// ===== LƯU TIN VÀO QUEUE =====
+bool wsSendControl(ClientMsg type, int32_t turn)
+{
+	if (ctrlQueue == NULL || !connected.load())
+		return false;
+	ControlMsg m = {type, turn};
+	return xQueueSend(ctrlQueue, &m, 0) == pdTRUE;
+}
