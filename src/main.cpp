@@ -15,8 +15,8 @@
 #include <atomic>
 
 // ===== BỘ ĐẾM LƯỢT =====
-static volatile int32_t turnCounter = 0;
-static volatile int32_t requestedMicTurn = NO_TURN;
+static std::atomic<int32_t> turnCounter{0};     // Bộ đếm lượt, tăng khi phát hiện giọng nói
+static std::atomic<uint32_t> listenRequest{0};         // Bộ đếm yêu cầu, tăng khi nhấn nút 
 
 // ===== KẾT QUẢ THU MICRO =====
 enum class MicResultReason : uint8_t
@@ -25,7 +25,8 @@ enum class MicResultReason : uint8_t
     InvalidFrame = 1,
     PushFailed = 2,
     EndFailed = 3,
-    Replaced = 4
+    Replaced = 4,
+    BeginFailed = 5
 };
 
 struct MicResult
@@ -80,13 +81,7 @@ static void onButtonPress()
         return;
     }
 
-	int32_t turn = turnCounter + 1;
-	turnCounter = turn;
-
-	if (!wsBeginAudio(turn))
-		return;
-        
-    requestedMicTurn = turn;
+    listenRequest.fetch_add(1);
 }
 
 // ===== HÀM GỌI KHI THAY ĐỔI TRẠNG THÁI WIFI =====
@@ -158,7 +153,7 @@ static const char *errorText(ErrorCode c)
 // ===== HÀM GỌI KHI CÓ TIN MỚI TỪ SERVER =====
 static void onWsMessage(const ServerMessage &m)
 {
-	int32_t current = turnCounter;
+	int32_t current = turnCounter.load();
 	if (m.turn != NO_TURN && m.turn != current)
 	{
 		Serial.printf("[MAIN] Bo tin luot cu: %ld (luot hien tai %ld)\n", (long)m.turn, (long)current);
@@ -322,20 +317,14 @@ static void processVadDiagFrame(const int16_t* samples, size_t count)
 // ===== CALLBACK CHAY TRONG MIC_TASK =====
 static void onMicFrame(const int16_t *samples, size_t count)
 {
-    static int32_t activeTurn = NO_TURN;
-    static int32_t completedTurn = NO_TURN;
-    static uint32_t framesSent = 0;
-    static uint32_t captureStartMs = 0;
+    static int32_t activeTurn = NO_TURN;        // Turn đang hoạt động
+    static uint32_t activeRequest = 0;          // Lượt nhấn nút gần nhất
+    static bool sessionActive = false;          // Phiên hoạt động
+    static bool calibrating = false;            // Cờ hiệu chỉnh
+    static uint32_t guardStartedMs = 0;         // Chống tiếng ồn nút
 
-    static int32_t guardTurn = NO_TURN;
-    static uint32_t guardStartedMs = 0;
-
-    // === test vad ===
-    if (vad::DIAG_MODE)
-    {   
-        processVadDiagFrame(samples, count);
-        return;
-    }
+    static uint32_t framesSent = 0;         // Số khung PCM đã đẩy đi trong lượt
+    static uint32_t captureStartMs = 0;     // Mốc thời gian bắt đầu đẩy khung đầu tiên
 
     //hoan tat bao cao 1 luot, khong gui mang
     auto finishTurn = [&](int32_t turn, bool ok, MicResultReason reason, WsPushError pushError)
@@ -351,89 +340,136 @@ static void onMicFrame(const int16_t *samples, size_t count)
         publishMicResult(result);
     };
 
-    int32_t requested = requestedMicTurn;
-    if (requested == NO_TURN || requested == completedTurn)
+    // === test vad ===
+    if (vad::DIAG_MODE)
+    {   
+        processVadDiagFrame(samples, count);
+        return;
+    }
+    
+    // Lượt nhấn nút mới
+    uint32_t req = listenRequest.load();
+    if (req == 0)
         return;
 
-    // === LƯỢT MỚI ===
-    if (requested != guardTurn)
+    if (req != activeRequest)
     {
-        //Ghi nhận lượt cũ bị thay thế nếu đang thu
+        // Lượt mới thay thế lượt 
         if (activeTurn != NO_TURN)
+        {
             finishTurn(activeTurn, false, MicResultReason::Replaced, WsPushError::None);
-
-        guardTurn = requested;
+            if (!wsCancelAudio(activeTurn))
+                 wsFlagAudioFailure(activeTurn);
+            activeTurn = NO_TURN;
+        }
+        activeRequest = req;
+        sessionActive = true;
         guardStartedMs = millis();
-
-        activeTurn = NO_TURN;
+        calibrating = false;
         framesSent = 0;
         captureStartMs = 0;
+        vadReset();
+        preRollReset();
     }
 
-    // === BẢO VỆ TIẾNG NÚT ===
+    if (!sessionActive)
+        return;
+
+    // Chống tiếng nút
     if ((uint32_t)(millis() - guardStartedMs) < audio::BUTTON_AUDIO_GUARD_MS)
         return;
 
-    // === ĐỢI NETWORK_TASK MỞ LƯỢT ===
-    if (activeTurn != requested)
+    // Bắt đầu phiên nói mới 
+    if (!calibrating)
     {
-        if (!wsAudioReady(requested))
+        vadStartCalibration();
+        calibrating = true;
+    }
+
+    // Lọc khung, mẫu lỗi
+    if (samples == nullptr || count != audio::FRAME_SAMPLES)
+    {
+        if (activeTurn != NO_TURN)
+        {
+            finishTurn(activeTurn, false, MicResultReason::InvalidFrame, WsPushError::None);
+            wsFlagAudioFailure(activeTurn);
+            wsCancelAudio(activeTurn);
+            activeTurn = NO_TURN;
+        }
+        sessionActive = false;
+        preRollReset();
+        vadReset();
+        return;
+    }
+
+    // Đẩy PCM
+    VadStatus vadStatusBefore = vadGetStatus();
+    VadState vadStateBefore = vadStatusBefore.state;
+
+    if (vadStateBefore == VadState::Listening ||
+        vadStateBefore == VadState::Candidate)
+    {
+        if (!preRollPushFrame(samples, count))
+        {
+            preRollPushErrors.fetch_add(1);
             return;
-        activeTurn = requested;
+        }
     }
 
-    // === KIỂM TRA KHUNG PCM ===
-    if (samples == nullptr || count !=  audio::FRAME_SAMPLES)
+    VadEvent event = vadProcessFrame(samples, count);
+
+    if (event == VadEvent::InvalidFrame)
     {
+        if (activeTurn != NO_TURN)
         wsFlagAudioFailure(activeTurn);
-        finishTurn(activeTurn, false, MicResultReason::InvalidFrame, WsPushError::None);
-        
-        completedTurn = activeTurn;
+        wsCancelAudio(activeTurn);
         activeTurn = NO_TURN;
+        sessionActive = false;
+        vadReset();
+        preRollReset();
         return;
     }
 
-    // === DAY PCM ===
-    if (framesSent == 0)
-        captureStartMs = millis();
-
-    WsPushError pushError = WsPushError::None;
-
-    bool pushed = wsPushAudio(
-        reinterpret_cast<const uint8_t*>(samples),
-        count * sizeof(int16_t),
-        activeTurn,
-        &pushError
-    );
-
-    if (!pushed)
+    // Phát hiện giọng nói
+    if (event == VadEvent::SpeechStart)
     {
-        wsFlagAudioFailure(activeTurn);
-        finishTurn(activeTurn, false, MicResultReason::PushFailed, pushError);
-        completedTurn = activeTurn;
-        activeTurn = NO_TURN;
-        return;
+        if (activeTurn == NO_TURN)
+        {
+            int32_t newTurn = turnCounter.fetch_add(1) + 1;
+            if (wsBeginAudio(newTurn))
+            {
+                activeTurn = newTurn;
+                framesSent = 0;
+                captureStartMs = millis();
+            }
+            else
+            {
+                finishTurn(newTurn, false, MicResultReason::BeginFailed, WsPushError::None);
+                sessionActive = false;
+                vadReset();
+                preRollReset();
+                return;
+            }
+        }
     }
 
-    framesSent++;
+    bool terminalVadEvent = (event == VadEvent::NoSpeech
+                        || event == VadEvent::SpeechEnd
+                        || event == VadEvent::MaxDuration
+                        || event == VadEvent::Rejected);
 
-    // === CHƯA ĐỦ 250 KHUNG ===
-    if (framesSent < audio::MIC_TEST_FRAMES)
+    if (terminalVadEvent)
+    {
+        // finishTurn(activeTurn, true, MicResultReason::Success, WsPushError::None);
+        if (activeTurn != NO_TURN)
+            if (!wsCancelAudio(activeTurn))
+                wsFlagAudioFailure(activeTurn);
+        activeTurn = NO_TURN;
+        sessionActive = false;
+        vadReset();
+        preRollReset();
         return;
-
-    bool ended = wsEndAudio(activeTurn);
-    if (!ended)
-        wsFlagAudioFailure(activeTurn);
-
-    finishTurn(
-        activeTurn, ended,
-        ended ? MicResultReason::Success :
-                MicResultReason::EndFailed,
-        WsPushError::None
-    );
-
-    completedTurn = activeTurn;
-    activeTurn = NO_TURN;
+    }
 }
 
 // === TẠO QUEUE GỬI KẾT QUẢ TỪ MIC_TASK -> LOOP ===
@@ -598,6 +634,10 @@ void loop()
         Serial.printf("[MIC] Mat %lu ban ghi ket qua\n",(unsigned long)lost);
     }
 
+    uint32_t prerollLost = preRollPushErrors.exchange(0);
+    if (prerollLost > 0)
+        Serial.printf("[VAD] Loi %lu lan nap vao ring buffer\n", (unsigned long)prerollLost);
+
     if (vad::DIAG_MODE && vadDiagQueue)
     {
         VadDiagReport report;
@@ -629,10 +669,6 @@ void loop()
         uint32_t lost = droppedVadReports.exchange(0);
         if(lost > 0)
             Serial.printf("[VAD] Mat %lu bao cao\n", (unsigned long)lost);
-
-        uint32_t prerollLost = preRollPushErrors.exchange(0);
-        if (prerollLost > 0)
-            Serial.printf("[VAD] Loi %lu lan nap vao ring buffer\n", (unsigned long)prerollLost);
     }
 
     delay(10);

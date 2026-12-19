@@ -17,3 +17,4 @@ https://raw.githubusercontent.com/9999lpt-source/CHATBOT_MINNY_ESP32S3/main/src/
 https://raw.githubusercontent.com/9999lpt-source/CHATBOT_MINNY_ESP32S3/main/src/vad.cpp
 https://raw.githubusercontent.com/9999lpt-source/CHATBOT_MINNY_ESP32S3/main/src/preRoll.cpp
 https://raw.githubusercontent.com/9999lpt-source/CHATBOT_MINNY_ESP32S3/main/platformio.ini
+https://raw.githubusercontent.com/9999lpt-source/CHATBOT_MINNY_ESP32S3/main/plan.md
