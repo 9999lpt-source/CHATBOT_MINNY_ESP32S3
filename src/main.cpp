@@ -370,12 +370,12 @@ static void onMicFrame(const int16_t *samples, size_t count)
                  wsFlagAudioFailure(activeTurn);
             activeTurn = NO_TURN;
         }
+        resetTurn();
         activeRequest = req;
         sessionActive = true;
         guardStartedMs = millis();
         calibrating = false;
         framesSent = 0;
-        resetTurn();
         return;
     }
 
