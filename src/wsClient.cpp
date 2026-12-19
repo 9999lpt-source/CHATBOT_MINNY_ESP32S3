@@ -23,6 +23,8 @@ static uint8_t* audioStorage = nullptr; 			// Con trỏ đến vùng chứa PCM 
 static StaticStreamBuffer_t audioStruct;			// Cau truc quan ly
 static StreamBufferHandle_t audioStream = nullptr;	// Handle các Streambuffer sử dụng.
 
+static uint32_t audioOpeningSinceMs = 0; 			// Bộ đếm thời gian khi AudioPhase::Opening
+
 // TRạng thái PCM (chờ, gửi, xả)
 enum class AudioPhase : uint8_t
 {
@@ -158,6 +160,7 @@ static bool resetLocalAudioLocked()
 	audioPhase = AudioPhase::Waiting;
 	audioTurn = NO_TURN;
 	audioEndRequested = false;
+	audioOpeningSinceMs = 0;
 
 	BaseType_t ok = xStreamBufferReset(audioStream);
 	return ok == pdPASS;
@@ -214,6 +217,7 @@ bool wsBeginAudio(int32_t turn)
 
 	audioTurn = turn;
 	lastPreparedTurn = turn;
+	audioOpeningSinceMs = millis();
 	audioPhase = AudioPhase::Opening;
 
 	xSemaphoreGive(audioMutex);
