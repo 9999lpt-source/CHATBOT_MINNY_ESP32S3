@@ -41,11 +41,6 @@ struct MicResult
     bool ok;
     MicResultReason reason;
     WsPushError pushError;
-
-    // Test only
-    uint32_t testStartFrameId;
-    uint32_t testpreRollValid;
-    uint32_t testEndFrameId;
 };
 
 static QueueHandle_t micResultQueue = nullptr;
@@ -335,15 +330,6 @@ static void onMicFrame(const int16_t *samples, size_t count)
     static uint32_t framesSent = 0;         // Số khung PCM đã đẩy đi trong lượt
     static uint32_t captureStartMs = 0;     // Mốc thời gian bắt đầu đẩy khung đầu tiên
 
-    // Only test
-    static uint32_t testStartFrameId = 0;
-    static uint32_t testpreRollValid = 0;
-    static uint32_t testEndFrameId = 0;
-
-    // Test only 4d-6a
-    static uint32_t testFrameId = 0;
-    static int16_t testPcm[audio::FRAME_SAMPLES];
-
     // Hoàn tất báo cáo lượt, không gửi mạng
     auto finishTurn = [&](int32_t turn, bool ok, MicResultReason reason, WsPushError pushError)
     {
@@ -353,10 +339,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
             framesSent > 0 ? millis() - captureStartMs : 0,
             ok,
             reason,
-            pushError,
-            testStartFrameId,
-            testpreRollValid,
-            testEndFrameId
+            pushError
         };
         publishMicResult(result);
     };
@@ -366,12 +349,8 @@ static void onMicFrame(const int16_t *samples, size_t count)
     {
         activeTurn = NO_TURN;
         sessionActive = false;
-        testFrameId = 0;
         vadReset();
         preRollReset();
-        testStartFrameId = 0;
-        testpreRollValid = 0;
-        testEndFrameId = 0;
     };
 
     // Đẩy PCM vào StreamBuffer
@@ -455,13 +434,6 @@ static void onMicFrame(const int16_t *samples, size_t count)
         return;
     }
 
-    // Test only 4d-6a
-    testFrameId++;
-    for (size_t i = 0; i < audio::FRAME_SAMPLES; i++)
-    {
-        testPcm[i] = static_cast<int16_t>(testFrameId);
-    }
-
     // Đẩy PCM
     VadStatus statusBefore = vadGetStatus();
     VadState stateBefore = statusBefore.state;
@@ -469,7 +441,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
     if (stateBefore == VadState::Listening ||
         stateBefore == VadState::Candidate)
     {
-        if (!preRollPushFrame(testPcm, count))
+        if (!preRollPushFrame(samples, count))
         {
             preRollPushErrors.fetch_add(1);
             return;
@@ -504,10 +476,6 @@ static void onMicFrame(const int16_t *samples, size_t count)
 
                 uint32_t preRollValid = preRollGetValidFrames();
 
-                // Only test
-                testStartFrameId = testFrameId;
-                testpreRollValid = preRollValid;
-
                 if (preRollValid==0)
                 {
                     finishTurn(newTurn, false, MicResultReason::PreRollFailed, WsPushError::None);
@@ -537,7 +505,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
     // Tiếp tục live PCM
     if (activeTurn != NO_TURN && stateBefore == VadState::Speaking)
     {
-        if (!pushPcmFrame(testPcm, count))
+        if (!pushPcmFrame(samples, count))
             return;
     }
 
@@ -546,7 +514,6 @@ static void onMicFrame(const int16_t *samples, size_t count)
     {
         if (activeTurn != NO_TURN)
         {
-            testEndFrameId = testFrameId;
 
             if (!wsEndAudio(activeTurn))
             {
@@ -654,27 +621,6 @@ void loop()
                     result.ok ? 1 : 0,
                     (unsigned)result.reason,
                     (unsigned)result.pushError
-                );
-            }
-
-            //Only test
-            if (result.reason == MicResultReason::Success && audio::LOG_MIC_SUCCESS)
-            {
-                uint32_t firstId = result.testStartFrameId - result.testpreRollValid + 1;
-                uint32_t lastId = result.testEndFrameId;
-                uint32_t frames = lastId - result.testStartFrameId + result.testpreRollValid;
-                uint32_t bytes = frames * 640;
-                Serial.printf(
-                    "[E2E] turn=%ld startId=%lu preRoll=%lu endId=%lu"
-                    "-> expect [%lu..%lu] frames =%lu bytes=%lu\n",
-                    (long)result.turn,
-                    (unsigned long)result.testStartFrameId,
-                    (unsigned long)result.testpreRollValid,
-                    (unsigned long)result.testEndFrameId,
-                    (unsigned long)firstId,
-                    (unsigned long)lastId,
-                    (unsigned long)frames,
-                    (unsigned long)bytes
                 );
             }
         }
