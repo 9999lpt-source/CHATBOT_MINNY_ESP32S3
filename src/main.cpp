@@ -679,7 +679,7 @@ void loop()
     {
         taskHandleMs = (uint32_t)millis();
         micResultTaskHandle = micGetStackHighWaterMark();
-        wsResultTaskHandle = micGetStackHighWaterMark();
+        wsResultTaskHandle = wsGetStackHighWaterMark();
 
         Serial.printf(
             "[STACK] Mic=%lu Network=%lu\n",
