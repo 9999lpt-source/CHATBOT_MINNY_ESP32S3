@@ -15,9 +15,9 @@
 #include <atomic>
 
 // ===== CHU KỲ KIỂM TRA SỨC KHỎE =====
-static uint32_t taskHandleMs = 0;
-static int32_t micStackFree = 0;
-static int32_t wsStackFree = 0;
+static uint32_t lastHealthCheckMs = 0;
+
+static uint32_t micFramePrev = 0; // Số khung âm thanh mic thu được từ i2s
 
 // ===== BỘ ĐẾM LƯỢT =====
 static std::atomic<int32_t> turnCounter{0};     // Bộ đếm lượt, tăng khi phát hiện giọng nói
@@ -593,6 +593,9 @@ void setup()
     createdMicResultQueue();
     createdVadQueue();
 	initMic(onMicFrame);
+
+    lastHealthCheckMs = millis();
+    micFramePrev = micGetFrameCount();
 }
 
 // ===== HÀM LOOP =====
@@ -675,16 +678,30 @@ void loop()
     }
 
     // Kiểm tra sức khỏe các task
-    if ((uint32_t)(millis() - taskHandleMs) >= 5000)
+    uint32_t now = millis();
+    uint32_t dtMs = (uint32_t)(now - lastHealthCheckMs);
+    if (dtMs >= task::HEALTH_CHECK_INTERVAL_MS)
     {
-        taskHandleMs = (uint32_t)millis();
-        micStackFree = micGetStackHighWaterMark();
-        wsStackFree = wsGetStackHighWaterMark();
 
+        int32_t micStackFree = micGetStackHighWaterMark();
+        int32_t wsStackFree = wsGetStackHighWaterMark();
+
+        uint32_t micFrameNow = micGetFrameCount();
+        float micFps = (dtMs > 0)
+                    ? ((float)(micFrameNow - micFramePrev) * 1000.0f / (float)dtMs)
+                    : 0.0f;
+
+        micFramePrev = micFrameNow;
+        lastHealthCheckMs = now;
         Serial.printf(
-            "[STACK] Mic=%ld Network=%ld\n",
+            "[HEALTH] MicStack=%ld B NetworkStack=%ld B micFps=%.2f\n",
             (long)micStackFree,
-            (long)wsStackFree
+            (long)wsStackFree,
+            micFps
         );
     }
+
+
+
+    delay(10);
 }

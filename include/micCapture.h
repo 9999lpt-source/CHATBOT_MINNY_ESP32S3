@@ -11,5 +11,6 @@ uint16_t micGetLevel(); // RMS của 100 ms gần nhất
 uint16_t micGetPeak();  // đỉnh |mẫu| của 100 ms gần nhất
 
 int32_t micGetStackHighWaterMark(); // Kiểm tra sức khỏe
+uint32_t micGetFrameCount();        // Lấy frame thu được để tính FPS
 
 #endif // MIC_CAPTURE_H

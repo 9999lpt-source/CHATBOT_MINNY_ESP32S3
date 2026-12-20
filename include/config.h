@@ -79,6 +79,8 @@ namespace task
 		int core;
 	};
 
+	constexpr uint32_t HEALTH_CHECK_INTERVAL_MS = 5000;
+
 	constexpr Cfg OLED = {"Oled_Task", 4096, 1, 1};
 	constexpr Cfg BUTTON = {"Button_Task", 2048, 2, 1};
 	constexpr Cfg WIFI = {"Wifi_Task", 6144, 2, 0};

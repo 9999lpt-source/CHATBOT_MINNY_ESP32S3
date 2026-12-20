@@ -2,6 +2,7 @@
 #include "config.h"
 #include <Arduino.h>
 #include <math.h>
+#include <atomic>
 #include "driver/i2s.h"
 
 // ===== THÔNG SỐ STATIC =====
@@ -11,7 +12,8 @@ static volatile uint16_t levelRms = 0;
 static volatile uint16_t levelPeak = 0;
 static MicFrameCallback frameCallBack = NULL;
 
-static TaskHandle_t micTaskHandle = nullptr;
+static TaskHandle_t micTaskHandle = nullptr;    // Hỗ trợ kiểm tra sức khỏe
+static std::atomic<uint32_t> micFrameCount{0};  // Bộ đếm frame
 
 //===== CẤU HÌNH I2S =====
 static bool installI2s()
@@ -74,6 +76,13 @@ static void micTask(void *pvParameters)
         }
 
         size_t n = byteRead / sizeof(int32_t);
+        
+        // Đếm Frames âm thanh thu được 
+        if (n == audio::FRAME_SAMPLES)
+        {
+            micFrameCount.fetch_add(1,std::memory_order_relaxed);
+        }
+
         for (size_t i =  0; i < n; i++)
         {
             int32_t x = raw[i] >> audio::MIC_SHIFT;
@@ -110,6 +119,12 @@ static void micTask(void *pvParameters)
     }
 }
 
+// ===== HÀM LẤY KẾT QUẢ ĐẾM FRAME THU ĐƯỢC =====
+uint32_t micGetFrameCount()
+{
+    return micFrameCount.load();
+}
+
 // ===== HÀM KIỂM TRA SỨC KHỎE TASK =====
 int32_t micGetStackHighWaterMark()
 {
@@ -126,8 +141,23 @@ void initMic(MicFrameCallback onFrame)
         Serial.println("[MIC] Cai I2S that bai");
         return;
     }
-    xTaskCreatePinnedToCore(micTask, task::MIC.name, task::MIC.stack,
-                            NULL, task::MIC.prio, &micTaskHandle, task::MIC.core);
+    
+    BaseType_t ok =xTaskCreatePinnedToCore(
+        micTask,
+        task::MIC.name,
+        task::MIC.stack,
+        NULL,
+        task::MIC.prio,
+        &micTaskHandle,
+        task::MIC.core
+    );
+
+	if (ok == pdPASS) Serial.println("[MIC] Mic_Task OK");
+	else if (ok != pdPASS)
+	{
+		Serial.println("[MIC] MIC_Task FAIL");
+		return;
+	}
 }
 
 uint16_t micGetLevel() { return levelRms; }
