@@ -739,12 +739,17 @@ void loop()
                     (unsigned)result.reason,
                     (unsigned)result.pushError
                 );
+            }
+
+            //Only test
+            if (result.ok && audio::LOG_MIC_SUCCESS)
+            {
                 Serial.printf(
-                "[E2E] turn=%ld startId=%lu preRoll=%lu endId=%lu\n",
-                (long)result.turn,
-                (unsigned long)result.testStartFrameId,
-                (unsigned long)result.testpreRollValid,
-                (unsigned long)result.testEndFrameId
+                    "[E2E] turn=%ld startId=%lu preRoll=%lu endId=%lu\n",
+                    (long)result.turn,
+                    (unsigned long)result.testStartFrameId,
+                    (unsigned long)result.testpreRollValid,
+                    (unsigned long)result.testEndFrameId
                 );
             }
         }
