@@ -16,8 +16,8 @@
 
 // ===== CHU KỲ KIỂM TRA SỨC KHỎE =====
 static uint32_t taskHandleMs = 0;
-static int32_t micResultTaskHandle = 0;
-static int32_t wsResultTaskHandle = 0;
+static int32_t micStackFree = 0;
+static int32_t wsStackFree = 0;
 
 // ===== BỘ ĐẾM LƯỢT =====
 static std::atomic<int32_t> turnCounter{0};     // Bộ đếm lượt, tăng khi phát hiện giọng nói
@@ -675,16 +675,16 @@ void loop()
     }
 
     // Kiểm tra sức khỏe các task
-    if ((uint32_t)(millis() - taskHandleMs) == (uint32_t)5000)
+    if ((uint32_t)(millis() - taskHandleMs) >= (uint32_t)5000)
     {
         taskHandleMs = (uint32_t)millis();
-        micResultTaskHandle = micGetStackHighWaterMark();
-        wsResultTaskHandle = wsGetStackHighWaterMark();
+        micStackFree = micGetStackHighWaterMark();
+        wsStackFree = wsGetStackHighWaterMark();
 
         Serial.printf(
-            "[STACK] Mic=%lu Network=%lu\n",
-            (unsigned long)micResultTaskHandle,
-            (unsigned long)wsResultTaskHandle
+            "[STACK] Mic=%ld Network=%ld\n",
+            (long)micStackFree,
+            (long)wsStackFree
         );
     }
 }
