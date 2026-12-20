@@ -10,4 +10,6 @@ void initMic(MicFrameCallback onFrame);  // Cai I2S, tạo Mic_Task, callback ch
 uint16_t micGetLevel(); // RMS của 100 ms gần nhất
 uint16_t micGetPeak();  // đỉnh |mẫu| của 100 ms gần nhất
 
+int32_t micGetStackHighWaterMark(); // Kiểm tra sức khỏe
+
 #endif // MIC_CAPTURE_H

@@ -36,4 +36,6 @@ bool wsEndAudio(int32_t turn); // [MIC] Ngừng nhận PCM mới, xả hết PCM
 bool wsCancelAudio(int32_t turn); // [MIC] Hủy lượt thu cục bộ, xóa PCM tồn 
 void wsFlagAudioFailure(int32_t turn); // Đánh dấu lượt lỗi
 
+int32_t wsGetStackHighWaterMark(); // Kiểm tra sức khỏe 
+
 #endif // WS_CLIENT_H

@@ -14,9 +14,14 @@
 #include "freertos/queue.h"
 #include <atomic>
 
+// ===== CHU KỲ KIỂM TRA SỨC KHỎE =====
+static uint32_t taskHandleMs = 0;
+static int32_t micResultTaskHandle = 0;
+static int32_t wsResultTaskHandle = 0;
+
 // ===== BỘ ĐẾM LƯỢT =====
 static std::atomic<int32_t> turnCounter{0};     // Bộ đếm lượt, tăng khi phát hiện giọng nói
-static std::atomic<uint32_t> listenRequest{0};         // Bộ đếm yêu cầu, tăng khi nhấn nút 
+static std::atomic<uint32_t> listenRequest{0};  // Bộ đếm yêu cầu, tăng khi nhấn nút 
 
 // ===== KẾT QUẢ THU MICRO =====
 enum class MicResultReason : uint8_t
@@ -669,5 +674,17 @@ void loop()
             Serial.printf("[VAD] Mat %lu bao cao\n", (unsigned long)lost);
     }
 
-    delay(10);
+    // Kiểm tra sức khỏe các task
+    if ((uint32_t)(millis() - taskHandleMs) == (uint32_t)5000)
+    {
+        taskHandleMs = (uint32_t)millis();
+        micResultTaskHandle = micGetStackHighWaterMark();
+        wsResultTaskHandle = micGetStackHighWaterMark();
+
+        Serial.printf(
+            "[STACK] Mic=%lu Network=%lu",
+            (unsigned long)micResultTaskHandle,
+            (unsigned long)wsResultTaskHandle
+        );
+    }
 }

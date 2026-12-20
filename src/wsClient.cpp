@@ -13,6 +13,8 @@ static WebSocketsClient ws;
 static WsStatusCallback statusCallback = NULL;
 static WsMessageCallback messageCallback = NULL;
 
+static TaskHandle_t wsTaskHandle = nullptr;
+
 static std::atomic<bool> wantConnected{false};				// Ý định muốn nối/ngắt
 static bool began = false;									// Trạng thái khởi tạo của ws.begin()/beginSSL()
 static std::atomic<bool> connected{false};					// Đã kết nối, sẵn sàng sử dụng
@@ -668,6 +670,14 @@ static void wsTask(void *pvParameters)
 	}
 }
 
+// ===== HÀM KIỂM TRA SỨC KHỎE TASK =====
+int32_t wsGetStackHighWaterMark()
+{
+    if (wsTaskHandle == nullptr)
+        return -1;
+    return static_cast<int32_t>(uxTaskGetStackHighWaterMark(wsTaskHandle));
+}
+
 // ===== HÀM HỖ TRỢ KHỞI TẠO, DỌN TÀI NGUYÊN =====
 static void cleanupWsInit()
 {
@@ -761,7 +771,7 @@ void initWs(WsStatusCallback onStatus, WsMessageCallback onMessage)
 		task::NETWORK.stack,
 		nullptr,
 		task::NETWORK.prio,
-		nullptr,
+		&wsTaskHandle,
 		task::NETWORK.core
 	);
 

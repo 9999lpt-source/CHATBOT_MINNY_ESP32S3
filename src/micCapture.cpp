@@ -11,6 +11,8 @@ static volatile uint16_t levelRms = 0;
 static volatile uint16_t levelPeak = 0;
 static MicFrameCallback frameCallBack = NULL;
 
+static TaskHandle_t micTaskHandle = nullptr;
+
 //===== CẤU HÌNH I2S =====
 static bool installI2s()
 {
@@ -108,6 +110,14 @@ static void micTask(void *pvParameters)
     }
 }
 
+// ===== HÀM KIỂM TRA SỨC KHỎE TASK =====
+int32_t micGetStackHighWaterMark()
+{
+    if (micTaskHandle == nullptr)
+        return -1;
+    return static_cast<int32_t>(uxTaskGetStackHighWaterMark(micTaskHandle));
+}
+
 void initMic(MicFrameCallback onFrame)
 {
     frameCallBack = onFrame;
@@ -117,7 +127,7 @@ void initMic(MicFrameCallback onFrame)
         return;
     }
     xTaskCreatePinnedToCore(micTask, task::MIC.name, task::MIC.stack,
-                            NULL, task::MIC.prio, NULL, task::MIC.core);
+                            NULL, task::MIC.prio, &micTaskHandle, task::MIC.core);
 }
 
 uint16_t micGetLevel() { return levelRms; }
