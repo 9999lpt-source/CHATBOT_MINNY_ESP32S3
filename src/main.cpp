@@ -330,6 +330,10 @@ static void onMicFrame(const int16_t *samples, size_t count)
     static uint32_t framesSent = 0;         // Số khung PCM đã đẩy đi trong lượt
     static uint32_t captureStartMs = 0;     // Mốc thời gian bắt đầu đẩy khung đầu tiên
 
+    // Test only 4d-6a
+    static uint32_t testFrameId = 0;
+    static int16_t testPcm[audio::FRAME_SAMPLES];
+
     // Hoàn tất báo cáo lượt, không gửi mạng
     auto finishTurn = [&](int32_t turn, bool ok, MicResultReason reason, WsPushError pushError)
     {
@@ -349,6 +353,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
     {
         activeTurn = NO_TURN;
         sessionActive = false;
+        testFrameId = 0;
         vadReset();
         preRollReset();
     };
@@ -404,6 +409,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
         guardStartedMs = millis();
         calibrating = false;
         framesSent = 0;
+        testFrameId = 0;
         return;
     }
 
@@ -434,6 +440,14 @@ static void onMicFrame(const int16_t *samples, size_t count)
         return;
     }
 
+    // Test only 4d-6a
+    testFrameId++;
+    for (size_t i = 0; i < audio::FRAME_SAMPLES; i++)
+    {
+        testPcm[i] = static_cast<int16_t>(testFrameId);
+    }
+    processVadDiagFrame(samples, count);
+
     // Đẩy PCM
     VadStatus statusBefore = vadGetStatus();
     VadState stateBefore = statusBefore.state;
@@ -441,7 +455,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
     if (stateBefore == VadState::Listening ||
         stateBefore == VadState::Candidate)
     {
-        if (!preRollPushFrame(samples, count))
+        if (!preRollPushFrame(testPcm, count))
         {
             preRollPushErrors.fetch_add(1);
             return;
@@ -504,7 +518,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
     // Tiếp tục live PCM
     if (activeTurn != NO_TURN && stateBefore == VadState::Speaking)
     {
-        if (!pushPcmFrame(samples, count))
+        if (!pushPcmFrame(testPcm, count))
             return;
     }
 
