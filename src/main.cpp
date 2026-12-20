@@ -533,10 +533,13 @@ static void onMicFrame(const int16_t *samples, size_t count)
         if (activeTurn != NO_TURN)
             if (!wsCancelAudio(activeTurn))
             {
-                finishTurn(activeTurn, true, MicResultReason::CancelFailed, WsPushError::None);
+                finishTurn(activeTurn, false, MicResultReason::CancelFailed, WsPushError::None);
                 wsFlagAudioFailure(activeTurn);
             }
-        finishTurn(activeTurn, true, MicResultReason::Rejected, WsPushError::None);
+            else
+            {
+                finishTurn(activeTurn, true, MicResultReason::Rejected, WsPushError::None);
+            }
         resetTurn();
         return;
     }
