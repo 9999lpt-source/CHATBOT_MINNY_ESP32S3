@@ -29,7 +29,8 @@ enum class MicResultReason : uint8_t
     BeginFailed = 5,
     PreRollFailed = 6,
     Rejected = 7,
-    NoSpeech = 8
+    NoSpeech = 8,
+    CancelFailed = 9
 };
 
 struct MicResult
@@ -531,7 +532,10 @@ static void onMicFrame(const int16_t *samples, size_t count)
     {
         if (activeTurn != NO_TURN)
             if (!wsCancelAudio(activeTurn))
+            {
+                finishTurn(activeTurn, true, MicResultReason::CancelFailed, WsPushError::None);
                 wsFlagAudioFailure(activeTurn);
+            }
         finishTurn(activeTurn, true, MicResultReason::Rejected, WsPushError::None);
         resetTurn();
         return;
