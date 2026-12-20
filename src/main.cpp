@@ -41,6 +41,11 @@ struct MicResult
     bool ok;
     MicResultReason reason;
     WsPushError pushError;
+
+    // Test only
+    uint32_t testStartFrameId;
+    uint32_t testpreRollValid;
+    uint32_t testEndFrameId;
 };
 
 static QueueHandle_t micResultQueue = nullptr;
@@ -330,6 +335,11 @@ static void onMicFrame(const int16_t *samples, size_t count)
     static uint32_t framesSent = 0;         // Số khung PCM đã đẩy đi trong lượt
     static uint32_t captureStartMs = 0;     // Mốc thời gian bắt đầu đẩy khung đầu tiên
 
+    // Only test
+    uint32_t testStartFrameId = 0;
+    uint32_t testpreRollValid = 0;
+    uint32_t testEndFrameId = 0;
+
     // Test only 4d-6a
     static uint32_t testFrameId = 0;
     static int16_t testPcm[audio::FRAME_SAMPLES];
@@ -343,7 +353,10 @@ static void onMicFrame(const int16_t *samples, size_t count)
             framesSent > 0 ? millis() - captureStartMs : 0,
             ok,
             reason,
-            pushError
+            pushError,
+            testStartFrameId,
+            testpreRollValid,
+            testEndFrameId
         };
         publishMicResult(result);
     };
@@ -409,7 +422,6 @@ static void onMicFrame(const int16_t *samples, size_t count)
         guardStartedMs = millis();
         calibrating = false;
         framesSent = 0;
-        testFrameId = 0;
         return;
     }
 
@@ -446,7 +458,6 @@ static void onMicFrame(const int16_t *samples, size_t count)
     {
         testPcm[i] = static_cast<int16_t>(testFrameId);
     }
-    processVadDiagFrame(samples, count);
 
     // Đẩy PCM
     VadStatus statusBefore = vadGetStatus();
@@ -489,6 +500,11 @@ static void onMicFrame(const int16_t *samples, size_t count)
                 captureStartMs = millis();
 
                 uint32_t preRollValid = preRollGetValidFrames();
+
+                // Only test
+                testStartFrameId = testFrameId;
+                testpreRollValid = preRollValid;
+
                 if (preRollValid==0)
                 {
                     finishTurn(newTurn, false, MicResultReason::PreRollFailed, WsPushError::None);
@@ -527,6 +543,8 @@ static void onMicFrame(const int16_t *samples, size_t count)
     {
         if (activeTurn != NO_TURN)
         {
+            testEndFrameId = testFrameId;
+
             if (!wsEndAudio(activeTurn))
             {
                 finishTurn(activeTurn, false, MicResultReason::EndFailed, WsPushError::None);
@@ -720,6 +738,16 @@ void loop()
                     result.ok ? 1 : 0,
                     (unsigned)result.reason,
                     (unsigned)result.pushError
+                );
+                Serial.printf(
+                "[E2E] turn=%ld startId=%lu preRoll=%lu endId=%lu -> expect=[%lu..%lu] (%lu frames)\n",
+                (long)result.turn,
+                (unsigned long)result.testStartFrameId,
+                (unsigned long)result.testpreRollValid,
+                (unsigned long)result.testEndFrameId,
+                (unsigned long)(result.testStartFrameId - result.testpreRollValid),
+                (unsigned long)result.testEndFrameId,
+                (unsigned long)(result.testEndFrameId - (result.testStartFrameId - result.testpreRollValid) + 1)
                 );
             }
         }
