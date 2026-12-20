@@ -694,7 +694,8 @@ void loop()
         micFramePrev = micFrameNow;
         lastHealthCheckMs = now;
         Serial.printf(
-            "[HEALTH] MicStack=%ld B NetworkStack=%ld B micFps=%.2f\n",
+            "%lu [HEALTH] MicStack=%ld B NetworkStack=%ld B micFps=%.2f\n",
+            (unsigned long)now,
             (long)micStackFree,
             (long)wsStackFree,
             micFps
