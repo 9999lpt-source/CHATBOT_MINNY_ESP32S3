@@ -740,14 +740,11 @@ void loop()
                     (unsigned)result.pushError
                 );
                 Serial.printf(
-                "[E2E] turn=%ld startId=%lu preRoll=%lu endId=%lu -> expect=[%lu..%lu] (%lu frames)\n",
+                "[E2E] turn=%ld startId=%lu preRoll=%lu endId=%lu\n",
                 (long)result.turn,
                 (unsigned long)result.testStartFrameId,
                 (unsigned long)result.testpreRollValid,
-                (unsigned long)result.testEndFrameId,
-                (unsigned long)(result.testStartFrameId - result.testpreRollValid),
-                (unsigned long)result.testEndFrameId,
-                (unsigned long)(result.testEndFrameId - (result.testStartFrameId - result.testpreRollValid) + 1)
+                (unsigned long)result.testEndFrameId
                 );
             }
         }
