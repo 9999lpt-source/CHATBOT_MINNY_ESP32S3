@@ -369,6 +369,9 @@ static void onMicFrame(const int16_t *samples, size_t count)
         testFrameId = 0;
         vadReset();
         preRollReset();
+        testStartFrameId = 0;
+        testpreRollValid = 0;
+        testEndFrameId = 0;
     };
 
     // Đẩy PCM vào StreamBuffer
@@ -606,93 +609,6 @@ static void createdVadQueue()
     }
 }
 
-// ===== HÀM HỖ TRỢ TEST VAD (DỮ LIỆU MÔ PHỎNG) =====
-static void testVadCandidate(uint16_t calRms, const uint16_t* postRms, size_t postCount)
-{
-    int16_t samples[audio::FRAME_SAMPLES];
-
-    vadReset();
-    vadStartCalibration();
-
-
-    // 25 Khung hiệu chuẩn
-    for (uint32_t frame = 0; frame < vad::CALIBRATE_FRAMES; frame++)
-    {
-        for (size_t i = 0; i < audio::FRAME_SAMPLES; i++)
-        {
-            samples[i] = (uint16_t)calRms;
-        }
-        vadProcessFrame(samples, audio::FRAME_SAMPLES);
-    }
-
-    // Các còn lại
-    for (size_t k = 0; k < postCount; k++)
-    {
-        for (size_t i = 0; i < audio::FRAME_SAMPLES; i++)
-            samples[i] = (uint16_t)postRms[k];
-
-        VadEvent event = vadProcessFrame(samples, audio::FRAME_SAMPLES);
-        VadStatus status = vadGetStatus();
-
-        if (k < 10 || k > 190)
-        {
-
-            Serial.printf(
-                "[MAIN:TEST] f=%lu n=%lu st=%u "
-                "ev=%u r=%lu th=%lu/%lu "
-                "k=%lu s=%lu v=%lu sp=%lu pr=%lu\n",
-                (unsigned long)(k + 1),
-                (unsigned long)status.noiseFloor,
-                (unsigned)status.state,
-                (unsigned)event,
-                (unsigned long)status.rms,
-                (unsigned long)status.startThreshold,
-                (unsigned long)status.keepThreshold,
-                (unsigned long)status.keepFrames,
-                (unsigned long)status.silenceFrames,
-                (unsigned long)status.voicedFrames,
-                (unsigned long)status.speechFrames,
-                (unsigned long)status.framesProcessed
-            );
-        }
-    }
-}
-
-// ===== HÀM HỖ TRỢ TEST PRE ROLL (DỮ LIỆU MÔ PHỎNG) =====
-void testPreRoll(const uint16_t* pos, size_t count)
-{
-    int16_t samples[audio::FRAME_SAMPLES];
-
-    for (size_t k = 0; k < count; k++)
-    {
-        for (size_t i = 0; i < audio::FRAME_SAMPLES; i++)
-            samples[i] = (uint16_t)pos[k];
-
-        preRollPushFrame(samples, audio::FRAME_SAMPLES);
-    }
-
-    uint32_t valid = preRollGetValidFrames();
-    Serial.printf("[PREROLL:TEST] added=%lu valid=%lu\n", (unsigned long)count, (unsigned long)valid);
-
-    for (uint32_t logical = 0; logical <= valid; logical++)
-    {
-        const int16_t* frame = preRollGetFrame(logical);
-        if (frame == nullptr)
-        {
-            Serial.printf("Logical=%lu nullptr\n", (unsigned long)logical);
-        }
-        else 
-        {
-            Serial.printf(
-                "logical=%lu first=%d last=%d\n",
-                (unsigned long)logical,
-                frame[0],
-                frame[audio::FRAME_SAMPLES -1]
-            );
-        }
-    }
-}
-
 // ===== HÀM SETUP =====
 void setup()
 {
@@ -742,14 +658,23 @@ void loop()
             }
 
             //Only test
-            if (result.ok && audio::LOG_MIC_SUCCESS)
+            if (result.reason == MicResultReason::Success && audio::LOG_MIC_SUCCESS)
             {
+                uint32_t firstId = result.testStartFrameId - result.testpreRollValid + 1;
+                uint32_t lastId = result.testEndFrameId;
+                uint32_t frames = lastId - result.testStartFrameId + result.testpreRollValid;
+                uint32_t bytes = frames * 640;
                 Serial.printf(
-                    "[E2E] turn=%ld startId=%lu preRoll=%lu endId=%lu\n",
+                    "[E2E] turn=%ld startId=%lu preRoll=%lu endId=%lu"
+                    "-> expect [%lu..%lu] frames =%lu bytes=%lu\n",
                     (long)result.turn,
                     (unsigned long)result.testStartFrameId,
                     (unsigned long)result.testpreRollValid,
-                    (unsigned long)result.testEndFrameId
+                    (unsigned long)result.testEndFrameId,
+                    (unsigned long)firstId,
+                    (unsigned long)lastId,
+                    (unsigned long)frames,
+                    (unsigned long)bytes
                 );
             }
         }
