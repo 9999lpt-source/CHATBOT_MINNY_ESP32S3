@@ -336,9 +336,9 @@ static void onMicFrame(const int16_t *samples, size_t count)
     static uint32_t captureStartMs = 0;     // Mốc thời gian bắt đầu đẩy khung đầu tiên
 
     // Only test
-    uint32_t testStartFrameId = 0;
-    uint32_t testpreRollValid = 0;
-    uint32_t testEndFrameId = 0;
+    static uint32_t testStartFrameId = 0;
+    static uint32_t testpreRollValid = 0;
+    static uint32_t testEndFrameId = 0;
 
     // Test only 4d-6a
     static uint32_t testFrameId = 0;
