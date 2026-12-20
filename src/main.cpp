@@ -682,7 +682,7 @@ void loop()
         wsResultTaskHandle = micGetStackHighWaterMark();
 
         Serial.printf(
-            "[STACK] Mic=%lu Network=%lu",
+            "[STACK] Mic=%lu Network=%lu\n",
             (unsigned long)micResultTaskHandle,
             (unsigned long)wsResultTaskHandle
         );
