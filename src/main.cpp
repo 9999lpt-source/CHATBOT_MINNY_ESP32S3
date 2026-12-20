@@ -27,7 +27,8 @@ enum class MicResultReason : uint8_t
     EndFailed = 3,
     Replaced = 4,
     BeginFailed = 5,
-    PreRollFailed = 6
+    PreRollFailed = 6,
+    VoiceFailed = 7,
 };
 
 struct MicResult
@@ -505,18 +506,29 @@ static void onMicFrame(const int16_t *samples, size_t count)
             return;
     }
 
-    bool terminalVadEvent = (event == VadEvent::NoSpeech
-                        || event == VadEvent::SpeechEnd
-                        || event == VadEvent::MaxDuration
-                        || event == VadEvent::Rejected);
-
-    if (terminalVadEvent)
+    // Phát hiện nói xong hoặc quá thời gian nói
+    if (event == VadEvent::SpeechEnd || event == VadEvent::MaxDuration)
     {
-        // Tam thoi huy Audio Turn.
-        // Xu ly AudioEnd va Rejected chinh thuc tai 4d-4.
+        if (activeTurn != NO_TURN)
+        {
+            if (!wsEndAudio(activeTurn))
+            {
+                finishTurn(activeTurn, false, MicResultReason::EndFailed, WsPushError::None);
+                wsFlagAudioFailure(activeTurn);
+            }
+            finishTurn(activeTurn, false, MicResultReason::Success, WsPushError::None);
+        }
+        resetTurn();
+        return;
+    }
+
+    // Tiếng nói không đạt hoặc không có
+    if (event == VadEvent::Rejected || event == VadEvent::NoSpeech)
+    {
         if (activeTurn != NO_TURN)
             if (!wsCancelAudio(activeTurn))
                 wsFlagAudioFailure(activeTurn);
+            finishTurn(activeTurn, false, MicResultReason::VoiceFailed, WsPushError::None);
         resetTurn();
         return;
     }
