@@ -28,7 +28,8 @@ enum class MicResultReason : uint8_t
     Replaced = 4,
     BeginFailed = 5,
     PreRollFailed = 6,
-    VoiceFailed = 7,
+    Rejected = 7,
+    NoSpeech = 8
 };
 
 struct MicResult
@@ -342,7 +343,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
         publishMicResult(result);
     };
 
-    // Reset Turn cục bộ khi bị lỗi
+    // Reset Turn cục bộ
     auto resetTurn = [&]()
     {
         activeTurn = NO_TURN;
@@ -516,21 +517,32 @@ static void onMicFrame(const int16_t *samples, size_t count)
                 finishTurn(activeTurn, false, MicResultReason::EndFailed, WsPushError::None);
                 wsFlagAudioFailure(activeTurn);
             }
-            finishTurn(activeTurn, false, MicResultReason::Success, WsPushError::None);
+            else
+            {
+                finishTurn(activeTurn, true, MicResultReason::Success, WsPushError::None);
+            }
         }
         resetTurn();
         return;
     }
 
-    // Tiếng nói không đạt hoặc không có
-    if (event == VadEvent::Rejected || event == VadEvent::NoSpeech)
+    // Tiếng nói không đạt
+    if (event == VadEvent::Rejected)
     {
         if (activeTurn != NO_TURN)
             if (!wsCancelAudio(activeTurn))
                 wsFlagAudioFailure(activeTurn);
-            finishTurn(activeTurn, false, MicResultReason::VoiceFailed, WsPushError::None);
+        finishTurn(activeTurn, true, MicResultReason::Rejected, WsPushError::None);
         resetTurn();
         return;
+    }
+
+    // Không có tiếng nói
+    if (event == VadEvent::NoSpeech)
+    {
+        finishTurn(activeTurn, true, MicResultReason::NoSpeech, WsPushError::None);
+        resetTurn();
+        return;    
     }
 }
 
@@ -667,7 +679,9 @@ void loop()
         {
             bool isError =
                 result.reason != MicResultReason::Success &&
-                result.reason != MicResultReason::Replaced;
+                result.reason != MicResultReason::Replaced &&
+                result.reason != MicResultReason::NoSpeech &&
+                result.reason != MicResultReason::Rejected;
 
             bool shouldLog =
                 (result.ok && audio::LOG_MIC_SUCCESS) ||
