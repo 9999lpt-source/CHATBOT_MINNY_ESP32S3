@@ -691,14 +691,24 @@ void loop()
                     ? ((float)(micFrameNow - micFramePrev) * 1000.0f / (float)dtMs)
                     : 0.0f;
 
+        uint32_t freeHeap = esp_get_free_heap_size();
+        uint32_t minFreeHeap = esp_get_minimum_free_heap_size();
+        uint32_t freePsram = ESP.getFreePsram();
+        uint32_t totalPsram = ESP.getPsramSize();
+
         micFramePrev = micFrameNow;
         lastHealthCheckMs = now;
         Serial.printf(
-            "%lu [HEALTH] MicStack=%ld B NetworkStack=%ld B micFps=%.2f\n",
+            "%lu [HEALTH] MicStack=%ld B NetworkStack=%ld B micFps=%.2f | "
+            "Heap=%lu B (Min=%lu B) PSRAM=%lu/%lu B\n",
             (unsigned long)now,
             (long)micStackFree,
             (long)wsStackFree,
-            micFps
+            micFps,
+            (unsigned long)freeHeap,
+            (unsigned long)minFreeHeap,
+            (unsigned long)freePsram,
+            (unsigned long)totalPsram
         );
     }
 
