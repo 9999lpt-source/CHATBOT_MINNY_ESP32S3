@@ -156,6 +156,8 @@ void initMic(MicFrameCallback onFrame)
 	else if (ok != pdPASS)
 	{
 		Serial.println("[MIC] MIC_Task FAIL");
+        i2s_driver_uninstall(MIC_PORT);
+        micTaskHandle = nullptr;
 		return;
 	}
 }
