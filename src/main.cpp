@@ -675,7 +675,7 @@ void loop()
     }
 
     // Kiểm tra sức khỏe các task
-    if ((uint32_t)(millis() - taskHandleMs) >= (uint32_t)5000)
+    if ((uint32_t)(millis() - taskHandleMs) >= 5000)
     {
         taskHandleMs = (uint32_t)millis();
         micStackFree = micGetStackHighWaterMark();
