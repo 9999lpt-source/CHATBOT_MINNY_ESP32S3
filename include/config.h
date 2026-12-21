@@ -87,13 +87,14 @@ namespace task
 	};
 
 	constexpr uint32_t HEALTH_CHECK_INTERVAL_MS = 5000;
+	constexpr bool LOG_CHECK_HEALTH = true;
 
 	constexpr Cfg OLED = {"Oled_Task", 4096, 1, 1};
 	constexpr Cfg BUTTON = {"Button_Task", 2048, 2, 1};
 	constexpr Cfg WIFI = {"Wifi_Task", 6144, 2, 0};
 	constexpr Cfg NETWORK = {"Network_Task", 8192, 3, 0};
 	constexpr Cfg MIC = {"Mic_Task", 6144, 5, 1};
-	constexpr Cfg SPK = {"Speaker_Task", 6144, 4, 1};
+	constexpr Cfg SPK = {"Speaker_Task", 8192, 4, 1};
 
 } // namespace task
 
@@ -184,6 +185,7 @@ namespace preroll
 // ===== SPEAKER =====
 namespace spk
 {
+	constexpr bool LOG_SPEAKER = false;
 	constexpr int DMA_COUNT = 8;
 	constexpr size_t RING_CAPACITY_BYTE = 256 * 1024;	// 256 kb trong PSRAM ~ 8 giây PCM
 	constexpr bool USE_LEFT = true;
@@ -193,6 +195,14 @@ namespace spk
 	static_assert(PREBUFFER_BYTES == 9600, "Prebuffer loa phai bang 9600 byte");
 
 	constexpr uint32_t VOLUME_CHECK_INTERVAL_MS = 50;	// Thời gian mỗi lần đọc Volume
+
+	// biến trở âm lượng
+	constexpr uint16_t POT_RAW_MAX = 4095;
+	constexpr uint16_t POT_DEADZONE = 60;      // Dưới ngưỡng này coi như tắt tiếng (0)
+	constexpr uint16_t VOLUME_SCALE = 256;     // Thang fixed-point [0 .. 256]
+	constexpr uint8_t POT_SMOOTH_SHIFT = 3;    // Làm mượt EMA 1/8
+
+	constexpr uint8_t RESULT_QUEUE_LEN = 8;
 }
 
 #endif // CONFIG_H

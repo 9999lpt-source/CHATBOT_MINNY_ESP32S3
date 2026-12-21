@@ -54,8 +54,11 @@ static bool installI2s()
 static uint16_t readVolumeGain()
 {
     uint16_t rawVolume = analogRead(pin::VOLUME_POT);
-    if (rawVolume < 50) return 0;
-    return static_cast<uint16_t>(map(rawVolume, 50, 4095, 0, 256));
+    if (rawVolume < spk::POT_DEADZONE) return 0;
+    uint16_t gain = static_cast<uint16_t>(
+        map(rawVolume, spk::POT_DEADZONE, spk::POT_RAW_MAX, 0, spk::VOLUME_SCALE)
+    );
+    return gain;
 }
 
 // ===== ÁP DỤNG VOLUME =====
@@ -78,6 +81,9 @@ static void spkTask(void *pvParameters)
             gainVolume = readVolumeGain();
             lastVolumeCheckMS = now;
         }
+
+        if (frameCallBack != NULL)
+            frameCallBack(gainVolume);
 
         vTaskDelay(pdMS_TO_TICKS(10));
     }

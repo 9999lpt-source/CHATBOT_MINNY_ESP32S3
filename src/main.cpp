@@ -49,9 +49,15 @@ struct MicResult
     WsPushError pushError;
 };
 
+// ===== MIC QUEUE =====
 static QueueHandle_t micResultQueue = nullptr;
 static std::atomic<uint32_t> droppedMicResults{0};  //phát hiện queue kết quả đầy
 
+// ===== SPEAKER QUEUE =====
+static QueueHandle_t spkResultQueue = nullptr;
+static std::atomic<uint32_t> droppedSpkResults{0};
+
+// ===== KẾT QUẢ VAD =====
 struct 
 VadDiagReport
 {
@@ -561,14 +567,19 @@ static void onMicFrame(const int16_t *samples, size_t count)
     }
 }
 
+// ===== CALLBACK CHAY TRONG SPEAKER_TASK =====
+static void outSpkFrame(uint16_t gainVolume)
+{
+    if (spkResultQueue == nullptr || xQueueSend(spkResultQueue, &gainVolume, 0) != pdTRUE)
+        droppedVadReports.fetch_add(1);
+    return;
+}
+
 // === TẠO QUEUE GỬI KẾT QUẢ TỪ MIC_TASK -> LOOP ===
 static void createdMicResultQueue()
 {
     micResultQueue = xQueueCreate(audio::MIC_RESULT_QUEUE_LEN, sizeof(MicResult));
-    if (micResultQueue == nullptr)
-        Serial.println("[MAIN] mic result queue FAIL");
-    else
-        Serial.println("[MAIN] mic result queue OK");  
+    Serial.println(micResultQueue ? "[MAIN] mic queue ok!" : "[MAIN] mic queue fail!"); 
 }
 
 // === TẠO QUEUE VAD ===
@@ -579,6 +590,13 @@ static void createdVadQueue()
         vadDiagQueue = xQueueCreate(vad::DIAG_QUEUE_LEN, sizeof(VadDiagReport));
         Serial.println(vadDiagQueue ? "[MAIN] vad queue ok!" : "[MAIN] vad queue fail!");
     }
+}
+
+// === TẠO QUEUE SPEAKER ===
+static void createdSpkQueue()
+{
+    spkResultQueue = xQueueCreate(spk::RESULT_QUEUE_LEN, sizeof(uint32_t));
+    Serial.println(spkResultQueue ? "[MAIN] speaker queue ok!" : "[MAIN] speaker queue fail!");  
 }
 
 // ===== HÀM SETUP =====
@@ -592,7 +610,9 @@ void setup()
 	initWifi(onWifiStatus);
     createdMicResultQueue();
     createdVadQueue();
+    createdSpkQueue();
 	initMic(onMicFrame);
+    initSpk(outSpkFrame);
 
     lastHealthCheckMs = millis();
     micFramePrev = micGetFrameCount();
@@ -602,7 +622,6 @@ void setup()
 void loop()
 {
     MicResult result;
-
     if (micResultQueue != nullptr)
     {
         while (xQueueReceive(micResultQueue, &result, 0) == pdTRUE)
@@ -677,10 +696,23 @@ void loop()
             Serial.printf("[VAD] Mat %lu bao cao\n", (unsigned long)lost);
     }
 
+    if (spkResultQueue && spk::LOG_SPEAKER)
+    {
+        uint16_t volume = 0;
+        while (xQueueReceive(spkResultQueue, &volume, 0) == pdTRUE)
+        {
+            Serial.printf("[SPK] Volume=%u\n", (unsigned)volume);
+        }
+
+        uint32_t lost = droppedVadReports.exchange(0);
+        if(lost > 0)
+            Serial.printf("[VAD] Mat %lu bao cao\n", (unsigned long)lost);
+    }
+
     // Kiểm tra sức khỏe các task
     uint32_t now = millis();
     uint32_t dtMs = (uint32_t)(now - lastHealthCheckMs);
-    if (dtMs >= task::HEALTH_CHECK_INTERVAL_MS)
+    if (dtMs >= task::HEALTH_CHECK_INTERVAL_MS && task::LOG_CHECK_HEALTH)
     {
 
         int32_t micStackFree = micGetStackHighWaterMark();

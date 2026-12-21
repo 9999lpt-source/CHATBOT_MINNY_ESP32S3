@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stddef.h>
 
-typedef void (*SpkCallback)(const int16_t *samples, size_t count);  // Callback gọi Speaker_Task
+typedef void (*SpkCallback)(uint16_t gainVolume);  // Callback gọi Speaker_Task
 
 void initSpk(SpkCallback outFrame); // Thiết lập Speaker_Task
 int32_t spkGetStackHighWaterMark(); // Hàm kiểm tra sức khỏe
