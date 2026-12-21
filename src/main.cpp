@@ -7,6 +7,7 @@
 #include "vad.h"
 #include "preRoll.h"
 #include "micCapture.h"
+#include "speaker.h"
 #include "config.h"
 #include <WiFi.h>
 #include <stddef.h>
@@ -568,7 +569,6 @@ static void createdMicResultQueue()
         Serial.println("[MAIN] mic result queue FAIL");
     else
         Serial.println("[MAIN] mic result queue OK");  
-
 }
 
 // === TẠO QUEUE VAD ===
@@ -685,6 +685,7 @@ void loop()
 
         int32_t micStackFree = micGetStackHighWaterMark();
         int32_t wsStackFree = wsGetStackHighWaterMark();
+        int32_t spkStackFree = spkGetStackHighWaterMark();
 
         uint32_t micFrameNow = micGetFrameCount();
         float micFps = (dtMs > 0)
@@ -699,11 +700,12 @@ void loop()
         micFramePrev = micFrameNow;
         lastHealthCheckMs = now;
         Serial.printf(
-            "%lu [HEALTH] MicStack=%ld B NetworkStack=%ld B micFps=%.2f | "
+            "%lu [HEALTH] Mic=%ld B Network=%ld B Speaker=%ld micFps=%.2f | "
             "Heap=%lu B (Min=%lu B) PSRAM=%lu/%lu B\n",
             (unsigned long)now,
             (long)micStackFree,
             (long)wsStackFree,
+            (long)spkStackFree,
             micFps,
             (unsigned long)freeHeap,
             (unsigned long)minFreeHeap,
@@ -711,8 +713,6 @@ void loop()
             (unsigned long)totalPsram
         );
     }
-
-
 
     delay(10);
 }

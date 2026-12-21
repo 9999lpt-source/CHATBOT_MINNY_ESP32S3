@@ -1,0 +1,126 @@
+#include "speaker.h"
+#include "config.h"
+#include <Arduino.h>
+#include "driver/i2s.h"
+
+// ===== THÔNG SỐ CỤC BỘ =====
+static const i2s_port_t SPK_PORT = I2S_NUM_0;
+static SpkCallback frameCallBack = NULL;
+
+static uint16_t gainVolume = 0;
+static uint32_t lastVolumeCheckMS = 0;  // Hỗ trợ đọc volume
+
+static TaskHandle_t spkTaskHandle = nullptr;    // Hỗ trợ kiểm tra sức khỏe
+
+// ===== CẤU HÌNH I2S =====
+static bool installI2s()
+{
+    i2s_config_t cfg = {};
+    cfg.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_TX);
+    cfg.sample_rate = audio::SAMPLE_RATE;
+    cfg.bits_per_sample = I2S_BITS_PER_SAMPLE_16BIT;
+    cfg.channel_format = spk::USE_LEFT ? I2S_CHANNEL_FMT_ONLY_LEFT : I2S_CHANNEL_FMT_ONLY_RIGHT;
+    cfg.communication_format = I2S_COMM_FORMAT_STAND_I2S;
+    cfg.intr_alloc_flags = ESP_INTR_FLAG_LEVEL1;
+    cfg.dma_buf_count = spk::DMA_COUNT;
+    cfg.dma_buf_len = audio::FRAME_SAMPLES;
+    cfg.use_apll = false;
+    cfg.tx_desc_auto_clear = true;
+
+    if (i2s_driver_install(SPK_PORT, &cfg, 0, NULL) != ESP_OK)
+    {
+        Serial.println("[SPK] Loi cai I2S");
+        return false;
+    }
+
+    i2s_pin_config_t pins = {};
+    pins.mck_io_num = I2S_PIN_NO_CHANGE;
+    pins.bck_io_num = pin::SPK_BCLK;
+    pins.ws_io_num = pin::SPK_LRCK;
+    pins.data_out_num = pin::SPK_DOUT;
+    pins.data_in_num = I2S_PIN_NO_CHANGE;
+
+    if (i2s_set_pin(SPK_PORT, &pins) != ESP_OK)
+    {
+        i2s_driver_uninstall(SPK_PORT);
+        Serial.println("[SPK] Loi cai dat chan I2S");
+        return false;
+    }
+
+    return true;
+}
+
+// ===== ĐỌC GIÁ TRỊ VOLUME VÀ HIỆU CHỈNH =====
+static uint16_t readVolumeGain()
+{
+    uint16_t rawVolume = analogRead(pin::VOLUME_POT);
+    if (rawVolume < 50) return 0;
+    return static_cast<uint16_t>(map(rawVolume, 50, 4095, 0, 256));
+}
+
+// ===== ÁP DỤNG VOLUME =====
+static inline int16_t adjustVolume(int16_t sample, uint16_t gainVolume)
+{
+    int32_t out = (static_cast<int32_t>(sample) * static_cast<int32_t>(gainVolume)) >> 8;
+    if (out > 32767) return 32767;
+    if (out < -32768) return -32768;
+    return static_cast<int16_t>(out);
+}
+
+// ===== HÀM TASK CHÍNH =====
+static void spkTask(void *pvParameters)
+{
+    for (;;)
+    {
+        uint32_t now = millis();
+        if ((uint32_t)(now - lastVolumeCheckMS) >= spk::VOLUME_CHECK_INTERVAL_MS)
+        {
+            gainVolume = readVolumeGain();
+            lastVolumeCheckMS = now;
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+
+// ===== HÀM KIỂM TRA SỨC KHỎE TASK =====
+int32_t spkGetStackHighWaterMark()
+{
+    if (spkTaskHandle == nullptr)
+        return -1;
+    return static_cast<int32_t>(uxTaskGetStackHighWaterMark(spkTaskHandle));
+}
+
+// ===== HÀM THIẾT LẬP SPEAKER_TASK =====
+void initSpk(SpkCallback outFrame)
+{
+    frameCallBack = outFrame;
+
+    analogReadResolution(12);
+    pinMode(pin::VOLUME_POT, INPUT);
+
+    if (!installI2s())
+    {
+        Serial.println("[SPK] Cai I2S that bai");
+        return;
+    }
+
+        BaseType_t ok =xTaskCreatePinnedToCore(
+        spkTask,
+        task::SPK.name,
+        task::SPK.stack,
+        NULL,
+        task::SPK.prio,
+        &spkTaskHandle,
+        task::SPK.core
+    );
+
+    if (ok == pdPASS) Serial.println("[SPK] Speaker_Task OK");
+	else if (ok != pdPASS)
+	{
+		Serial.println("[SPK] Speaker_Task FAIL");
+        i2s_driver_uninstall(SPK_PORT);
+        spkTaskHandle = nullptr;
+		return;
+	}
+}

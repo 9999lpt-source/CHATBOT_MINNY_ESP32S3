@@ -19,6 +19,13 @@ namespace pin
 	constexpr int MIC_WS = 4;
 	constexpr int MIC_SD = 6;
 
+	// speaker MAX98357A (I2S_NUM_0, TX)
+	constexpr int SPK_BCLK = 15;
+	constexpr int SPK_LRCK = 16;
+	constexpr int SPK_DOUT = 7;
+
+	// volume potentiometer (ADC1)
+	constexpr int VOLUME_POT = 1;
 } // namespace pin
 
 // ===== OLED =====
@@ -86,6 +93,7 @@ namespace task
 	constexpr Cfg WIFI = {"Wifi_Task", 6144, 2, 0};
 	constexpr Cfg NETWORK = {"Network_Task", 8192, 3, 0};
 	constexpr Cfg MIC = {"Mic_Task", 6144, 5, 1};
+	constexpr Cfg SPK = {"Speaker_Task", 6144, 4, 1};
 
 } // namespace task
 
@@ -171,6 +179,20 @@ namespace preroll
 	constexpr uint32_t DURATION_MS = 300;
 	constexpr uint32_t FRAME_COUNT = DURATION_MS * audio::SAMPLE_RATE / (audio::FRAME_SAMPLES * 1000);
 	static_assert(FRAME_COUNT == 15, "Bo dem preroll phai gom 15 khung");
+}
+
+// ===== SPEAKER =====
+namespace spk
+{
+	constexpr int DMA_COUNT = 8;
+	constexpr size_t RING_CAPACITY_BYTE = 256 * 1024;	// 256 kb trong PSRAM ~ 8 giây PCM
+	constexpr bool USE_LEFT = true;
+
+	constexpr uint32_t PREBUFFER_MS = 300;				// Đệm 300ms trước khi bắt đầu phát
+	constexpr uint32_t PREBUFFER_BYTES = PREBUFFER_MS * audio::SAMPLE_RATE * sizeof(int16_t) / 1000;
+	static_assert(PREBUFFER_BYTES == 9600, "Prebuffer loa phai bang 9600 byte");
+
+	constexpr uint32_t VOLUME_CHECK_INTERVAL_MS = 50;	// Thời gian mỗi lần đọc Volume
 }
 
 #endif // CONFIG_H
