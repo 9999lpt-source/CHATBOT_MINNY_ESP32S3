@@ -7,6 +7,7 @@
 `https://raw.githubusercontent.com/9999lpt-source/CHATBOT_MINNY_ESP32S3/refs/heads/main/include/micCapture.h`
 `https://raw.githubusercontent.com/9999lpt-source/CHATBOT_MINNY_ESP32S3/refs/heads/main/include/vad.h`
 `https://raw.githubusercontent.com/9999lpt-source/CHATBOT_MINNY_ESP32S3/refs/heads/main/include/preRoll.h`
+`https://raw.githubusercontent.com/9999lpt-source/CHATBOT_MINNY_ESP32S3/refs/heads/main/include/speaker.h`
 `https://raw.githubusercontent.com/9999lpt-source/CHATBOT_MINNY_ESP32S3/refs/heads/main/src/button.cpp`
 `https://raw.githubusercontent.com/9999lpt-source/CHATBOT_MINNY_ESP32S3/refs/heads/main/src/controlOled.cpp`
 `https://raw.githubusercontent.com/9999lpt-source/CHATBOT_MINNY_ESP32S3/refs/heads/main/src/main.cpp`
@@ -16,5 +17,6 @@
 `https://raw.githubusercontent.com/9999lpt-source/CHATBOT_MINNY_ESP32S3/refs/heads/main/src/micCapture.cpp`
 `https://raw.githubusercontent.com/9999lpt-source/CHATBOT_MINNY_ESP32S3/refs/heads/main/src/vad.cpp`
 `https://raw.githubusercontent.com/9999lpt-source/CHATBOT_MINNY_ESP32S3/refs/heads/main/src/preRoll.cpp`
+`https://raw.githubusercontent.com/9999lpt-source/CHATBOT_MINNY_ESP32S3/refs/heads/main/src/speaker.cpp`
 `https://raw.githubusercontent.com/9999lpt-source/CHATBOT_MINNY_ESP32S3/refs/heads/main/platformio.ini`
 `https://raw.githubusercontent.com/9999lpt-source/CHATBOT_MINNY_ESP32S3/refs/heads/main/plan.md`
