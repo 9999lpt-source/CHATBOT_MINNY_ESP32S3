@@ -571,7 +571,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
 static void outSpkFrame(uint16_t gainVolume)
 {
     if (spkResultQueue == nullptr || xQueueSend(spkResultQueue, &gainVolume, 0) != pdTRUE)
-        droppedVadReports.fetch_add(1);
+        droppedSpkResults.fetch_add(1);
     return;
 }
 
@@ -595,7 +595,7 @@ static void createdVadQueue()
 // === TẠO QUEUE SPEAKER ===
 static void createdSpkQueue()
 {
-    spkResultQueue = xQueueCreate(spk::RESULT_QUEUE_LEN, sizeof(uint32_t));
+    spkResultQueue = xQueueCreate(spk::RESULT_QUEUE_LEN, sizeof(uint16_t));
     Serial.println(spkResultQueue ? "[MAIN] speaker queue ok!" : "[MAIN] speaker queue fail!");  
 }
 
@@ -651,19 +651,20 @@ void loop()
                 );
             }
         }
+
+        uint32_t lost = droppedMicResults.exchange(0);
+        if (lost > 0)
+        {
+            Serial.printf("[MIC] Mat %lu ban ghi ket qua\n",(unsigned long)lost);
+        }
     }
 
-    uint32_t lost = droppedMicResults.exchange(0);
-    if (lost > 0)
-    {
-        Serial.printf("[MIC] Mat %lu ban ghi ket qua\n",(unsigned long)lost);
-    }
 
     uint32_t prerollLost = preRollPushErrors.exchange(0);
     if (prerollLost > 0)
         Serial.printf("[VAD] Loi %lu lan nap vao ring buffer\n", (unsigned long)prerollLost);
 
-    if (vad::DIAG_MODE && vadDiagQueue)
+    if (vad::DIAG_MODE && vadDiagQueue != nullptr)
     {
         VadDiagReport report;
         
@@ -696,18 +697,20 @@ void loop()
             Serial.printf("[VAD] Mat %lu bao cao\n", (unsigned long)lost);
     }
 
-    if (spkResultQueue && spk::LOG_SPEAKER)
+    if (spkResultQueue != nullptr)
     {
         uint16_t volume = 0;
         while (xQueueReceive(spkResultQueue, &volume, 0) == pdTRUE)
         {
-            Serial.printf("[SPK] Volume=%u\n", (unsigned)volume);
+            if (spk::LOG_SPEAKER)
+                Serial.printf("[SPK] Volume=%u\n", (unsigned)volume);
         }
 
-        uint32_t lost = droppedVadReports.exchange(0);
-        if(lost > 0)
-            Serial.printf("[VAD] Mat %lu bao cao\n", (unsigned long)lost);
+        uint32_t lost =  droppedSpkResults.exchange(0);
+        if (lost > 0)
+          Serial.printf("[SPK] Mat %lu bao cao\n", (unsigned long)lost);  
     }
+
 
     // Kiểm tra sức khỏe các task
     uint32_t now = millis();

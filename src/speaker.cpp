@@ -55,6 +55,7 @@ static uint16_t readVolumeGain()
 {
     uint16_t rawVolume = analogRead(pin::VOLUME_POT);
     if (rawVolume < spk::POT_DEADZONE) return 0;
+    if (rawVolume > spk::POT_RAW_MAX) rawVolume = spk::POT_RAW_MAX;
     uint16_t gain = static_cast<uint16_t>(
         map(rawVolume, spk::POT_DEADZONE, spk::POT_RAW_MAX, 0, spk::VOLUME_SCALE)
     );
@@ -102,6 +103,8 @@ void initSpk(SpkCallback outFrame)
 {
     frameCallBack = outFrame;
 
+    lastVolumeCheckMS = millis();
+
     analogReadResolution(12);
     pinMode(pin::VOLUME_POT, INPUT);
 
@@ -121,8 +124,11 @@ void initSpk(SpkCallback outFrame)
         task::SPK.core
     );
 
-    if (ok == pdPASS) Serial.println("[SPK] Speaker_Task OK");
-	else if (ok != pdPASS)
+    if (ok == pdPASS) 
+    {
+        Serial.println("[SPK] Speaker_Task OK");
+    }
+	else
 	{
 		Serial.println("[SPK] Speaker_Task FAIL");
         i2s_driver_uninstall(SPK_PORT);
