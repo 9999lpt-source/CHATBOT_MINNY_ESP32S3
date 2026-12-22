@@ -87,7 +87,7 @@ namespace task
 	};
 
 	constexpr uint32_t HEALTH_CHECK_INTERVAL_MS = 5000;
-	constexpr bool LOG_CHECK_HEALTH = true;
+	constexpr bool LOG_CHECK_HEALTH = false;
 
 	constexpr Cfg OLED = {"Oled_Task", 4096, 1, 1};
 	constexpr Cfg BUTTON = {"Button_Task", 2048, 2, 1};
@@ -185,7 +185,7 @@ namespace preroll
 // ===== SPEAKER =====
 namespace spk
 {
-	constexpr bool LOG_SPEAKER = false;
+	constexpr bool LOG_SPEAKER = true;
 	constexpr int DMA_COUNT = 8;
 	constexpr size_t RING_CAPACITY_BYTE = 256 * 1024;	// 256 kb trong PSRAM ~ 8 giây PCM
 	constexpr bool USE_LEFT = true;

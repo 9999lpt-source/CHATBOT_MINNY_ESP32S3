@@ -54,6 +54,7 @@ static QueueHandle_t micResultQueue = nullptr;
 static std::atomic<uint32_t> droppedMicResults{0};  //phát hiện queue kết quả đầy
 
 // ===== SPEAKER QUEUE =====
+static uint16_t volumePrev = 0;
 static QueueHandle_t spkResultQueue = nullptr;
 static std::atomic<uint32_t> droppedSpkResults{0};
 
@@ -570,8 +571,13 @@ static void onMicFrame(const int16_t *samples, size_t count)
 // ===== CALLBACK CHAY TRONG SPEAKER_TASK =====
 static void outSpkFrame(uint16_t gainVolume)
 {
-    if (spkResultQueue == nullptr || xQueueSend(spkResultQueue, &gainVolume, 0) != pdTRUE)
-        droppedSpkResults.fetch_add(1);
+    uint16_t scanVolume = map(gainVolume, 0, 256, 0, 100);
+    if (abs(scanVolume - volumePrev) >= 5)
+    {
+        volumePrev = scanVolume;
+        if (spkResultQueue == nullptr || xQueueSend(spkResultQueue, &volumePrev, 0) != pdTRUE)
+            droppedSpkResults.fetch_add(1);
+    }
     return;
 }
 

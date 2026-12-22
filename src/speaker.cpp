@@ -8,7 +8,10 @@ static const i2s_port_t SPK_PORT = I2S_NUM_0;
 static SpkCallback frameCallBack = NULL;
 
 static uint16_t gainVolume = 0;
+static uint16_t oldVolume = 0;
 static uint32_t lastVolumeCheckMS = 0;  // Hỗ trợ đọc volume
+static int32_t smoothRaw = 0;
+static bool potInitialized = false;
 
 static TaskHandle_t spkTaskHandle = nullptr;    // Hỗ trợ kiểm tra sức khỏe
 
@@ -53,7 +56,28 @@ static bool installI2s()
 // ===== ĐỌC GIÁ TRỊ VOLUME VÀ HIỆU CHỈNH =====
 static uint16_t readVolumeGain()
 {
-    uint16_t rawVolume = analogRead(pin::VOLUME_POT);
+    uint16_t raw = analogRead(pin::VOLUME_POT);
+    if (!potInitialized)
+    {
+        smoothRaw = raw;
+        potInitialized = true;
+    }
+    else
+    {
+        if (raw < spk::POT_DEADZONE)
+            smoothRaw = 0;
+        else if (raw >= spk::POT_RAW_MAX - spk::POT_DEADZONE)
+            smoothRaw = spk::POT_RAW_MAX;
+        else
+        {
+            int32_t diff = static_cast<int32_t>(raw) - smoothRaw;
+            smoothRaw += (diff >= 0)
+                ? (diff >> spk::POT_SMOOTH_SHIFT)
+                : -((-diff) >> spk::POT_SMOOTH_SHIFT);
+        }
+    }
+
+    uint16_t rawVolume = static_cast<uint16_t>(smoothRaw);
     if (rawVolume < spk::POT_DEADZONE) return 0;
     if (rawVolume > spk::POT_RAW_MAX) rawVolume = spk::POT_RAW_MAX;
     uint16_t gain = static_cast<uint16_t>(
