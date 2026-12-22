@@ -58,6 +58,9 @@ static uint16_t volumePrev = 0;
 static QueueHandle_t spkResultQueue = nullptr;
 static std::atomic<uint32_t> droppedSpkResults{0};
 
+static std::atomic<uint32_t> newTestTone{0}; // Hỗ trợ test sóng hình sin
+static uint32_t oldTestTone = 0;
+
 // ===== KẾT QUẢ VAD =====
 struct 
 VadDiagReport
@@ -99,6 +102,7 @@ static void onButtonPress()
     }
 
     listenRequest.fetch_add(1);
+    newTestTone.fetch_add(1);
 }
 
 // ===== HÀM GỌI KHI THAY ĐỔI TRẠNG THÁI WIFI =====
@@ -578,6 +582,14 @@ static void outSpkFrame(uint16_t gainVolume)
         if (spkResultQueue == nullptr || xQueueSend(spkResultQueue, &volumePrev, 0) != pdTRUE)
             droppedSpkResults.fetch_add(1);
     }
+
+    uint32_t req = newTestTone.load();
+    if (req > oldTestTone)
+    {
+        playTestTone(440.0f, 3000);
+        oldTestTone = req;
+    }
+
     return;
 }
 

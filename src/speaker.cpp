@@ -111,10 +111,11 @@ void playTestTone(float fegHz, uint32_t durationMS)
 
     for (uint32_t f = 0; f < totalFrames; f++)
     {
+        uint16_t gain = readVolumeGain();
         for (size_t i = 0; i < audio::FRAME_SAMPLES; i++)
         {
             int16_t rawSample = static_cast<int16_t>(sinf(phase) * toneAmp);
-            buf[i] = adjustVolume(rawSample, gainVolume);
+            buf[i] = adjustVolume(rawSample, gain);
 
                 phase += phaseStep;
                 if (phase >= TWO_PI)
