@@ -15,6 +15,9 @@ static bool potInitialized = false;
 
 static TaskHandle_t spkTaskHandle = nullptr;    // Hỗ trợ kiểm tra sức khỏe
 
+// Hỗ trợ test sóng hình sin
+static float phase = 0.0f;
+
 // ===== CẤU HÌNH I2S =====
 static bool installI2s()
 {
@@ -93,6 +96,40 @@ static inline int16_t adjustVolume(int16_t sample, uint16_t gainVolume)
     if (out > 32767) return 32767;
     if (out < -32768) return -32768;
     return static_cast<int16_t>(out);
+}
+
+// ===== HÀM HỖ TRỢ TEST SÓNG HÌNH SIN =====
+void playTestTone(float fegHz, uint32_t durationMS)
+{
+    const float phaseStep = (TWO_PI*fegHz) / static_cast<float>(audio::SAMPLE_RATE);
+    const float toneAmp = 12000.0f;
+    int16_t buf[audio::FRAME_SAMPLES];
+
+    // Tính tổng số khung
+    uint32_t totalFrames = (durationMS * audio::SAMPLE_RATE ) /
+                            (audio::FRAME_SAMPLES * 1000);
+
+    for (uint32_t f = 0; f < totalFrames; f++)
+    {
+        for (size_t i = 0; i < audio::FRAME_SAMPLES; i++)
+        {
+            int16_t rawSample = static_cast<int16_t>(sinf(phase) * toneAmp);
+            buf[i] = adjustVolume(rawSample, gainVolume);
+
+                phase += phaseStep;
+                if (phase >= TWO_PI)
+                    phase -= TWO_PI;
+        }
+        size_t bytesWritten = 0;
+        esp_err_t err = i2s_write(
+            SPK_PORT,
+            buf,
+            audio::FRAME_SAMPLES * sizeof(int16_t),
+            &bytesWritten,
+            pdMS_TO_TICKS(100)
+        );
+    }
+    i2s_zero_dma_buffer(SPK_PORT);
 }
 
 // ===== HÀM TASK CHÍNH =====
