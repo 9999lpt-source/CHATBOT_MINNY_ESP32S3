@@ -22,7 +22,7 @@ static float phase = 0.0f;
 
 //===== BỘ NHỚ ĐỆM ÂM THANH =====
 static uint8_t* spkStorage = nullptr; 			// Con trỏ đến vùng chứa PCM trong PSRAM
-static StaticStreamBuffer_t spkStruck;			// Cau truc quan ly
+static StaticStreamBuffer_t spkStruct;			// Cau truc quan ly
 static StreamBufferHandle_t spkStream = nullptr;// Handle các Streambuffer sử dụng.
 
 // ===== MUTEX =====
@@ -31,7 +31,7 @@ static SemaphoreHandle_t spkMutex = nullptr;
 // Các biến dùng chung được bảo vệ bởi Mutex
 static int32_t activeTurn = NO_TURN;    // Lượt hoạt động hiện tại
 static bool streamEnded = false;        // Cờ báo server gửi tts_end
-static bool resetRequested = false;     // Cờ xóa StreamBuffer và i2s_zero_dma_buffer()
+static bool needZeroDma = false;        // Cờ i2s_zero_dma_buffer()
 
 // ===== CẤU HÌNH I2S =====
 static bool installI2s()
@@ -114,9 +114,9 @@ static inline int16_t adjustVolume(int16_t sample, uint16_t gainVolume)
 }
 
 // ===== HÀM HỖ TRỢ TEST SÓNG HÌNH SIN =====
-void playTestTone(float fegHz, uint32_t durationMS)
+void playTestTone(float freqHz, uint32_t durationMS)
 {
-    const float phaseStep = (TWO_PI*fegHz) / static_cast<float>(audio::SAMPLE_RATE);
+    const float phaseStep = (TWO_PI*freqHz) / static_cast<float>(audio::SAMPLE_RATE);
     const float toneAmp = 12000.0f;
     int16_t buf[audio::FRAME_SAMPLES];
 
@@ -146,6 +146,114 @@ void playTestTone(float fegHz, uint32_t durationMS)
         );
     }
     i2s_zero_dma_buffer(SPK_PORT);
+}
+
+// ===== HÀM HỖ TRỢ RESET CHO LƯỢT MỚI =====
+static bool resetLocalSpkLocked()
+{
+	if (spkStream == nullptr)
+		return false;
+	
+	activeTurn = NO_TURN;
+	streamEnded = false;
+    needZeroDma = true;
+
+	BaseType_t ok = xStreamBufferReset(spkStream);
+	return ok == pdPASS;
+}
+
+// ===== CHUẨN BỊ NHẬN PCM TỪ SERVER =====
+bool spkBeginAudio(int32_t turn)
+{
+    if (turn == NO_TURN || spkMutex == nullptr || spkStream == nullptr)
+        return false;
+
+	if (xSemaphoreTake(spkMutex, pdMS_TO_TICKS(spk::SPK_MUTEX_WAIT_MS)) != pdTRUE)
+		return false;
+    
+    if (!resetLocalSpkLocked())
+    {
+        xSemaphoreGive(spkMutex);
+        return false;
+    }
+
+    activeTurn = turn;
+    streamEnded = false;
+
+    xSemaphoreGive(spkMutex);
+    return true;
+}
+
+// ===== ĐẨY PCM VÀO STREAM BUFFER =====
+bool spkPushPcm(const uint8_t *data, size_t len, int32_t turn)
+{
+    // Kiểm tra đầu vào
+    if (data == nullptr || len == 0 || (len % sizeof(int16_t) != 0))
+        return false;
+    if (spkMutex == nullptr || spkStream == nullptr)
+        return false;
+
+    // Chiếm mutex
+    if (xSemaphoreTake(spkMutex, pdMS_TO_TICKS(spk::SPK_MUTEX_WAIT_MS)) != pdTRUE)
+		return false;
+
+    if (activeTurn != turn || streamEnded) // Kiểm tra turn
+    {
+        xSemaphoreGive(spkMutex);
+        return false;
+    }
+
+    if (xStreamBufferSpacesAvailable(spkStream) < len) // Kiểm tra đệm trống
+    {
+        xSemaphoreGive(spkMutex);
+        return false;
+    }
+
+    // Ghi vào đệm
+    size_t written = xStreamBufferSend(spkStream, data, len, 0);
+    if (written != len)
+    {
+        xSemaphoreGive(spkMutex);
+        return false;
+    }
+
+    xSemaphoreGive(spkMutex);
+    return true;
+}
+
+// ===== NHẬN tts_end TỪ SERVER =====
+bool spkEndAudio(int32_t turn)
+{
+    if (turn == NO_TURN || spkMutex == nullptr)
+        return false;
+
+    if (xSemaphoreTake(spkMutex, pdMS_TO_TICKS(spk::SPK_MUTEX_WAIT_MS)) != pdTRUE)
+		return false;
+
+    if (activeTurn != turn || streamEnded)
+    {
+        xSemaphoreGive(spkMutex);
+        return false;
+    }
+
+    streamEnded = true;
+    xSemaphoreGive(spkMutex);
+    return true;
+}
+
+// ===== HỦY GIỮA CHỪNG =====
+void spkCancelAudio(int32_t turn)
+{
+    if (spkMutex == nullptr)
+        return;
+
+    if (xSemaphoreTake(spkMutex, pdMS_TO_TICKS(spk::SPK_MUTEX_WAIT_MS)) != pdTRUE)
+		return;
+
+    if (activeTurn != NO_TURN && (turn == NO_TURN || turn == activeTurn))
+        resetLocalSpkLocked();
+
+    xSemaphoreGive(spkMutex);
 }
 
 // ===== HÀM TASK CHÍNH =====
@@ -217,7 +325,7 @@ void initSpk(SpkCallback outFrame)
 	(
         spk::STREAM_STORAGE_BYTES,
 		spk::STREAM_TRIGGER_BYTES,
-		spkStorage, &spkStruck
+		spkStorage, &spkStruct
 	);
 	if (spkStream != nullptr) Serial.println("[SPK] STREAMBUFFER OK");
 	else if (spkStream == nullptr)

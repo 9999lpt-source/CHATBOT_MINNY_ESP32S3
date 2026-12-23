@@ -210,6 +210,8 @@ namespace spk
 	constexpr uint8_t POT_SMOOTH_SHIFT = 3;    // Làm mượt EMA 1/8
 
 	constexpr uint8_t RESULT_QUEUE_LEN = 8;
+
+	constexpr uint32_t SPK_MUTEX_WAIT_MS = 5;	// Thời gian chờ mutex
 }
 
 #endif // CONFIG_H
