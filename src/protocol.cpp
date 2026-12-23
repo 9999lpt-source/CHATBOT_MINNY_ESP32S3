@@ -121,7 +121,7 @@ bool parseServerMessage(const char *json, size_t len, ServerMessage &out)
 		return false;
 
 	ServerMessage m;
-	m.turn = NO_TURN;
+	m.turn = -1;
 	m.state = ServerState::None;
 	m.code = ErrorCode::None;
 	m.recoverable = true;
