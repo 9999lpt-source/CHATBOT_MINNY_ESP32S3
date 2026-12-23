@@ -11,7 +11,6 @@ static const i2s_port_t SPK_PORT = I2S_NUM_0;
 static SpkCallback frameCallBack = NULL;
 
 static uint16_t gainVolume = 0;
-static uint16_t oldVolume = 0;
 static uint32_t lastVolumeCheckMS = 0;  // Hỗ trợ đọc volume
 static int32_t smoothRaw = 0;
 static bool potInitialized = false;
@@ -251,10 +250,11 @@ void initSpk(SpkCallback outFrame)
     if (!installI2s())
     {
         Serial.println("[SPK] Cai I2S that bai");
+        cleanupSpkInit();
         return;
     }
 
-        BaseType_t ok =xTaskCreatePinnedToCore(
+        BaseType_t ok = xTaskCreatePinnedToCore(
         spkTask,
         task::SPK.name,
         task::SPK.stack,
