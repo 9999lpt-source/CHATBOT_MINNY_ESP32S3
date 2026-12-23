@@ -2,6 +2,9 @@
 #include "config.h"
 #include <Arduino.h>
 #include "driver/i2s.h"
+#include "freertos/stream_buffer.h"
+#include "freertos/semphr.h"
+// #include <atomic>
 
 // ===== THÔNG SỐ CỤC BỘ =====
 static const i2s_port_t SPK_PORT = I2S_NUM_0;
@@ -17,6 +20,19 @@ static TaskHandle_t spkTaskHandle = nullptr;    // Hỗ trợ kiểm tra sức k
 
 // Hỗ trợ test sóng hình sin
 static float phase = 0.0f;
+
+//===== BỘ NHỚ ĐỆM ÂM THANH =====
+static uint8_t* spkStorage = nullptr; 			// Con trỏ đến vùng chứa PCM trong PSRAM
+static StaticStreamBuffer_t spkStruck;			// Cau truc quan ly
+static StreamBufferHandle_t spkStream = nullptr;// Handle các Streambuffer sử dụng.
+
+// ===== MUTEX =====
+static SemaphoreHandle_t spkMutex = nullptr;
+
+// Các biến dùng chung được bảo vệ bởi Mutex
+static int32_t activeTurn = NO_TURN;    // Lượt hoạt động hiện tại
+static bool streamEnded = false;        // Cờ báo server gửi tts_end
+static bool resetRequested = false;     // Cờ xóa StreamBuffer và i2s_zero_dma_buffer()
 
 // ===== CẤU HÌNH I2S =====
 static bool installI2s()
@@ -160,13 +176,75 @@ int32_t spkGetStackHighWaterMark()
     return static_cast<int32_t>(uxTaskGetStackHighWaterMark(spkTaskHandle));
 }
 
+// ===== HÀM HỖ TRỢ DỌN DẸP TÀI NGUYÊN =====
+static void cleanupWsInit()
+{
+	if (spkMutex != nullptr)
+	{
+		vSemaphoreDelete(spkMutex);
+		spkMutex = nullptr;
+	}
+
+	if (spkStream != nullptr)
+	{
+		vStreamBufferDelete(spkStream);
+		spkStream = nullptr;
+	}
+
+	if (spkStorage != nullptr)
+	{
+		heap_caps_free(spkStorage);
+		spkStorage = nullptr;
+	}
+}
+
 // ===== HÀM THIẾT LẬP SPEAKER_TASK =====
 void initSpk(SpkCallback outFrame)
 {
+	if (spkStorage != nullptr)
+		return;
+
+	// CẤP PHÁT BỘ NHỚ CHỨ PCM TRONG PSRAM
+	spkStorage = static_cast<uint8_t*>(heap_caps_malloc(spk::STREAM_STORAGE_BYTES,MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+	if (spkStorage != nullptr) Serial.println("[SPK] PSRAM OK");
+	else if (spkStorage == nullptr)
+	{
+        Serial.println("[SPK] PSRAM FAIL");
+		return;
+	}
+    
+	// TẠO STREAMBUFFER
+	spkStream = xStreamBufferCreateStatic
+	(
+        spk::STREAM_STORAGE_BYTES,
+		spk::STREAM_TRIGGER_BYTES,
+		spkStorage, &spkStruck
+	);
+	if (spkStream != nullptr) Serial.println("[SPK] STREAMBUFFER OK");
+	else if (spkStream == nullptr)
+	{
+        Serial.println("[SPK] StreamBuffer FAIL");
+		cleanupWsInit();
+		return;
+	}
+
+    // CHUẨN BỊ MUTEX
+	spkMutex = xSemaphoreCreateMutex();
+	if (spkMutex != nullptr) {
+        Serial.println("[SPK] Speaker mutex OK");
+	}
+	else if (spkMutex == nullptr)
+	{
+		Serial.println("[SPK] Speaker mutex FAIL");
+		cleanupWsInit();
+		return;
+	}
+    
+    // CALLBACK
     frameCallBack = outFrame;
-
+    
+    // VOLUME vs I2S
     lastVolumeCheckMS = millis();
-
     analogReadResolution(12);
     pinMode(pin::VOLUME_POT, INPUT);
 

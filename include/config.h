@@ -98,6 +98,8 @@ namespace task
 
 } // namespace task
 
+constexpr int32_t NO_TURN = -1;
+
 // ===== AUDIO =====
 namespace audio
 {
@@ -188,7 +190,11 @@ namespace spk
 	constexpr bool LOG_SPEAKER = true;
 	constexpr bool TONE_TEST_ENABLED = false;
 	constexpr int DMA_COUNT = 8;
-	constexpr size_t RING_CAPACITY_BYTE = 256 * 1024;	// 256 kb trong PSRAM ~ 8 giây PCM
+
+	constexpr size_t STREAM_CAPACITY_BYTES = 256 * 1024;				// 256 kb trong PSRAM ~ 8 giây PCM
+	constexpr size_t STREAM_STORAGE_BYTES = STREAM_CAPACITY_BYTES + 1;	// Vùng nhớ cấp phát
+	constexpr size_t STREAM_TRIGGER_BYTES = 1;						// Ngưỡng đánh thức task chờ đọc
+	
 	constexpr bool USE_LEFT = true;
 
 	constexpr uint32_t PREBUFFER_MS = 300;				// Đệm 300ms trước khi bắt đầu phát

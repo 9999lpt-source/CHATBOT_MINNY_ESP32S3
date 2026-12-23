@@ -11,8 +11,6 @@ enum class ClientMsg : uint8_t
 	Cancel
 };
 
-constexpr int32_t NO_TURN = -1;
-
 size_t buildClientMsg(char *out, size_t outSize, ClientMsg type, int32_t turn);
 
 // ===== TIN SERVER -> ESP32 =====
