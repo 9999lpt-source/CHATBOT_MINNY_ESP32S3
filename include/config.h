@@ -58,7 +58,7 @@ namespace net
 
 	// ----- WEBSOCKET -----
 	constexpr bool USE_LOCAL_SERVER = true;
-	constexpr const char *WS_HOST = USE_LOCAL_SERVER ? "192.168.1.38" : "chatbot-minny.onrender.com";
+	constexpr const char *WS_HOST = USE_LOCAL_SERVER ? "192.168.1.21" : "chatbot-minny.onrender.com";
 	constexpr uint16_t WS_PORT = USE_LOCAL_SERVER ? 8000 : 443;
 	constexpr bool WS_USE_SSL = !USE_LOCAL_SERVER;
 	constexpr const char *WS_PATH = "/ws/minny";
@@ -186,6 +186,7 @@ namespace preroll
 namespace spk
 {
 	constexpr bool LOG_SPEAKER = true;
+	constexpr bool TONE_TEST_ENABLED = false;
 	constexpr int DMA_COUNT = 8;
 	constexpr size_t RING_CAPACITY_BYTE = 256 * 1024;	// 256 kb trong PSRAM ~ 8 giây PCM
 	constexpr bool USE_LEFT = true;
