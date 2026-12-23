@@ -27,7 +27,7 @@ void initSpk(SpkCallback outFrame); // Thiết lập Speaker_Task
 
 // Điều khiển vòng đời phát theo lượt.
 bool spkBeginAudio(int32_t turn);
-bool spkPushPcm(const uint32_t *data, size_t len, int32_t turn);
+bool spkPushPcm(const uint8_t *data, size_t len, int32_t turn);
 bool spkEndAudio(int32_t turn);
 void spkCancelAudio(int32_t turn = -1);
 

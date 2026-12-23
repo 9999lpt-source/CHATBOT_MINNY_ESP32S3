@@ -177,7 +177,7 @@ int32_t spkGetStackHighWaterMark()
 }
 
 // ===== HÀM HỖ TRỢ DỌN DẸP TÀI NGUYÊN =====
-static void cleanupWsInit()
+static void cleanupSpkInit()
 {
 	if (spkMutex != nullptr)
 	{
@@ -224,7 +224,7 @@ void initSpk(SpkCallback outFrame)
 	else if (spkStream == nullptr)
 	{
         Serial.println("[SPK] StreamBuffer FAIL");
-		cleanupWsInit();
+		cleanupSpkInit();
 		return;
 	}
 
@@ -236,7 +236,7 @@ void initSpk(SpkCallback outFrame)
 	else if (spkMutex == nullptr)
 	{
 		Serial.println("[SPK] Speaker mutex FAIL");
-		cleanupWsInit();
+		cleanupSpkInit();
 		return;
 	}
     
@@ -273,6 +273,7 @@ void initSpk(SpkCallback outFrame)
 		Serial.println("[SPK] Speaker_Task FAIL");
         i2s_driver_uninstall(SPK_PORT);
         spkTaskHandle = nullptr;
+        cleanupSpkInit();
 		return;
 	}
 }
