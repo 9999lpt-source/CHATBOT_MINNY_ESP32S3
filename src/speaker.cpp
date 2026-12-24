@@ -354,13 +354,17 @@ static void spkTask(void *pvParameters)
         if (finEvent != FinishedEvent::None)
         {
             if (finEvent == FinishedEvent::Overflow)
-                emitEvent(curTurn, SpkEventType::Overflow, underruns, playedBytes);
+            {
+                emitEvent(finTurn, SpkEventType::Overflow, underruns, playedBytes);
+            }
             else
-                emitEvent(curTurn, SpkEventType::Cancelled, underruns, playedBytes);
-                state = SpkState::Idle;
-                servingTurn = NO_TURN;
-                underruns = 0;
-                playedBytes = 0;
+            {
+                emitEvent(finTurn, SpkEventType::Cancelled, underruns, playedBytes);
+            }
+            state = SpkState::Idle;
+            servingTurn = NO_TURN;
+            underruns = 0;
+            playedBytes = 0;
         }
 
         // ----- CHẠY MÁY TRẠNG THÁI -----
@@ -388,7 +392,7 @@ static void spkTask(void *pvParameters)
             if (availBytes >= spk::PREBUFFER_BYTES || ended == true)
             {
                 state = SpkState::Playing;
-                emitEvent(curTurn, SpkEventType::Started, 0, 0);
+                emitEvent(servingTurn, SpkEventType::Started, 0, 0);
             }
             else vTaskDelay(5);
             break;
@@ -456,8 +460,6 @@ static void spkTask(void *pvParameters)
         default:
             break;
         }
-
-        vTaskDelay(pdMS_TO_TICKS(10));
     }
 }
 

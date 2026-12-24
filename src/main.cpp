@@ -54,7 +54,6 @@ static QueueHandle_t micResultQueue = nullptr;
 static std::atomic<uint32_t> droppedMicResults{0};  //phát hiện queue kết quả đầy
 
 // ===== SPEAKER QUEUE =====
-static uint16_t volumePrev = 0;
 static QueueHandle_t spkResultQueue = nullptr;
 static std::atomic<uint32_t> droppedSpkResults{0};
 
@@ -570,22 +569,9 @@ static void onMicFrame(const int16_t *samples, size_t count)
 
 // ===== CALLBACK CHAY TRONG SPEAKER_TASK =====
 static void outSpkFrame(const SpkEvent &event)
-{
-    // uint16_t scanVolume = map(gainVolume, 0, 256, 0, 100);
-    
-    // if (abs(static_cast<int32_t>(scanVolume) - static_cast<int32_t>(volumePrev)) >= 5)
-    // {
-    //     volumePrev = scanVolume;
-    //     if (spkResultQueue == nullptr || xQueueSend(spkResultQueue, &volumePrev, 0) != pdTRUE)
-    //         droppedSpkResults.fetch_add(1);
-    // }
-
-    // if (spk::TONE_TEST_ENABLED)
-    // {
-    //     playTestTone(440.0f, 3000);
-    // }
-
-    return;
+{   
+    if (spkResultQueue == nullptr || xQueueSend(spkResultQueue, &event, 0) != pdTRUE)
+        droppedSpkResults.fetch_add(1);
 }
 
 // === TẠO QUEUE GỬI KẾT QUẢ TỪ MIC_TASK -> LOOP ===
@@ -712,11 +698,16 @@ void loop()
 
     if (spkResultQueue != nullptr)
     {
-        uint16_t volume = 0;
-        while (xQueueReceive(spkResultQueue, &volume, 0) == pdTRUE)
+        SpkEvent spkEvent;
+        while (xQueueReceive(spkResultQueue, &spkEvent, 0) == pdTRUE)
         {
             if (spk::LOG_SPEAKER)
-                Serial.printf("[SPK] Volume=%u\n", (unsigned)volume);
+                Serial.printf(
+                    "[SPK] turn=%lu type=%u underruns=%lu playedBytes=%lu\n",
+                    (unsigned long)spkEvent.turn,
+                    (unsigned)spkEvent.type,
+                    (unsigned long)spkEvent.underruns,
+                    (unsigned long)spkEvent.playedBytes);
         }
 
         uint32_t lost =  droppedSpkResults.exchange(0);
