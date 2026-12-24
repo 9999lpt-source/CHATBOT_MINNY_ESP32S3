@@ -25,6 +25,22 @@ static uint8_t* spkStorage = nullptr; 			// Con trỏ đến vùng chứa PCM tr
 static StaticStreamBuffer_t spkStruct;			// Cau truc quan ly
 static StreamBufferHandle_t spkStream = nullptr;// Handle các Streambuffer sử dụng.
 
+// ===== TRẠNG THÁI HOẠT ĐỘNG CỦA SPEAKER =====
+enum class SpkState: uint8_t
+{
+    Idle = 0,
+    Buffering = 1,
+    Playing = 2,
+};
+
+// ===== HỖ TRỢ BÁO KẾT THÚC =====
+enum class FinishedEvent : uint8_t
+{
+    None = 0,       // CHưa kết thúc
+    Overflow = 2,   // Tràn bộ đệm
+    Cancelled = 3,  // Hủy giữ chừng    
+};
+
 // ===== MUTEX =====
 static SemaphoreHandle_t spkMutex = nullptr;
 
@@ -32,6 +48,8 @@ static SemaphoreHandle_t spkMutex = nullptr;
 static int32_t activeTurn = NO_TURN;    // Lượt hoạt động hiện tại
 static bool streamEnded = false;        // Cờ báo server gửi tts_end
 static bool needZeroDma = false;        // Cờ i2s_zero_dma_buffer()
+static int32_t finishedTurn = 0;        // Turn đã kết thúc
+static FinishedEvent finishedEvent = FinishedEvent::None;   // Sự kiện kết thúc
 
 // ===== CẤU HÌNH I2S =====
 static bool installI2s()
@@ -149,10 +167,16 @@ void playTestTone(float freqHz, uint32_t durationMS)
 }
 
 // ===== HÀM HỖ TRỢ RESET CHO LƯỢT MỚI =====
-static bool resetLocalSpkLocked()
+static bool resetLocalSpkLocked(FinishedEvent reason = FinishedEvent::None)
 {
 	if (spkStream == nullptr)
 		return false;
+
+    if (activeTurn != NO_TURN && reason != FinishedEvent::None)
+    {
+        finishedTurn = activeTurn;
+        finishedEvent = reason;
+    }
 	
 	activeTurn = NO_TURN;
 	streamEnded = false;
@@ -165,13 +189,22 @@ static bool resetLocalSpkLocked()
 // ===== CHUẨN BỊ NHẬN PCM TỪ SERVER =====
 bool spkBeginAudio(int32_t turn)
 {
-    if (turn == NO_TURN || spkMutex == nullptr || spkStream == nullptr)
+    if (turn <= 0 ||
+        spkMutex == nullptr ||
+        spkStream == nullptr)
         return false;
 
 	if (xSemaphoreTake(spkMutex, pdMS_TO_TICKS(spk::SPK_MUTEX_WAIT_MS)) != pdTRUE)
 		return false;
+
+    if (activeTurn != NO_TURN && turn < activeTurn)
+    {
+        xSemaphoreGive(spkMutex);
+        return false;
+    }
     
-    if (!resetLocalSpkLocked())
+    if (!resetLocalSpkLocked(activeTurn != NO_TURN ?
+        FinishedEvent::Cancelled : FinishedEvent::None))
     {
         xSemaphoreGive(spkMutex);
         return false;
@@ -205,6 +238,7 @@ bool spkPushPcm(const uint8_t *data, size_t len, int32_t turn)
 
     if (xStreamBufferSpacesAvailable(spkStream) < len) // Kiểm tra đệm trống
     {
+        resetLocalSpkLocked(FinishedEvent::Overflow);
         xSemaphoreGive(spkMutex);
         return false;
     }
@@ -213,6 +247,7 @@ bool spkPushPcm(const uint8_t *data, size_t len, int32_t turn)
     size_t written = xStreamBufferSend(spkStream, data, len, 0);
     if (written != len)
     {
+        resetLocalSpkLocked(FinishedEvent::Overflow);
         xSemaphoreGive(spkMutex);
         return false;
     }
@@ -251,16 +286,34 @@ void spkCancelAudio(int32_t turn)
 		return;
 
     if (activeTurn != NO_TURN && (turn == NO_TURN || turn == activeTurn))
-        resetLocalSpkLocked();
+        resetLocalSpkLocked(FinishedEvent::Cancelled);
 
     xSemaphoreGive(spkMutex);
+}
+
+
+// ===== HÀM HỖ TRỢ GỬI SỰ KIỆN AN TOÀN =====
+static void emitEvent(int32_t turn, SpkEventType type, uint32_t underruns, uint32_t playedBytes)
+{
+    if (frameCallBack != NULL)
+    {
+        SpkEvent ev = {turn, type, underruns, playedBytes};
+        frameCallBack(ev);
+    }
 }
 
 // ===== HÀM TASK CHÍNH =====
 static void spkTask(void *pvParameters)
 {
+    SpkState state = SpkState::Idle;
+    int32_t servingTurn = NO_TURN;
+    uint32_t underruns = 0;
+    uint32_t playedBytes = 0;
+    int16_t pcmBuf[audio::FRAME_SAMPLES];
+
     for (;;)
     {
+        // ----- CẬP NHẬT ÂM LƯỢNG MỖI 50MS -----
         uint32_t now = millis();
         if ((uint32_t)(now - lastVolumeCheckMS) >= spk::VOLUME_CHECK_INTERVAL_MS)
         {
@@ -268,8 +321,141 @@ static void spkTask(void *pvParameters)
             lastVolumeCheckMS = now;
         }
 
-        if (frameCallBack != NULL)
-            frameCallBack(gainVolume);
+        // ----- ĐỌC MUTEX -----
+        int32_t curTurn = NO_TURN;
+        bool ended = false;
+        bool zeroDma = false;
+        FinishedEvent finEvent = FinishedEvent::None;
+        int32_t finTurn = NO_TURN;
+        size_t availBytes = 0;
+
+        if (xSemaphoreTake(spkMutex, portMAX_DELAY) == pdTRUE)
+        {
+            //đọc trạng thái
+            curTurn = activeTurn;
+            ended = streamEnded;
+            zeroDma = needZeroDma;
+            finEvent = finishedEvent;
+            finTurn = finishedTurn;
+            availBytes = xStreamBufferBytesAvailable(spkStream);
+
+            // reset trạng thái
+            needZeroDma = false;
+            finishedEvent = FinishedEvent::None;
+            finishedTurn = NO_TURN;
+
+            xSemaphoreGive(spkMutex);
+        }
+
+        // ----- XỬ LÝ: DỌN DMA, SỰ KIỆN KẾT THÚC BẤT THƯỜNG -----
+        if (zeroDma)
+            i2s_zero_dma_buffer(SPK_PORT);
+
+        if (finEvent != FinishedEvent::None)
+        {
+            if (finEvent == FinishedEvent::Overflow)
+                emitEvent(curTurn, SpkEventType::Overflow, underruns, playedBytes);
+            else
+                emitEvent(curTurn, SpkEventType::Cancelled, underruns, playedBytes);
+                state = SpkState::Idle;
+                servingTurn = NO_TURN;
+                underruns = 0;
+                playedBytes = 0;
+        }
+
+        // ----- CHẠY MÁY TRẠNG THÁI -----
+        switch (state)
+        {
+        case SpkState::Idle:
+            if (curTurn != NO_TURN)
+            {
+                servingTurn = curTurn;
+                underruns = 0;
+                playedBytes = 0;
+                state = SpkState::Buffering;
+            }
+            else vTaskDelay(10);
+            break;
+
+        case SpkState::Buffering:
+            if (curTurn != servingTurn)
+            {
+                state = SpkState::Idle;
+                continue;
+            }
+
+            // Đủ 300ms hoặc nhận tts_end khi câu quá ngắn
+            if (availBytes >= spk::PREBUFFER_BYTES || ended == true)
+            {
+                state = SpkState::Playing;
+                emitEvent(curTurn, SpkEventType::Started, 0, 0);
+            }
+            else vTaskDelay(5);
+            break;
+
+        case SpkState::Playing:
+            if (curTurn != servingTurn)
+            {
+                state = SpkState::Idle;
+                continue;
+            }
+
+            // Đẩy tối đa 1 khung âm thanh
+            size_t got = 0;
+            bool endedNow = false;
+
+            if (xSemaphoreTake(spkMutex, portMAX_DELAY) == pdTRUE)
+            {
+                got = xStreamBufferReceive(spkStream, pcmBuf, sizeof(pcmBuf), 0);
+                endedNow = streamEnded;
+                xSemaphoreGive(spkMutex);
+            }
+
+            if (got > 0)
+            {
+                size_t sampleCount = got / sizeof(int16_t);
+                for (size_t i = 0; i < sampleCount; i++)
+                {
+                    pcmBuf[i] = adjustVolume(pcmBuf[i], gainVolume);
+                }
+
+                size_t written = 0;
+                i2s_write(SPK_PORT, pcmBuf, sampleCount * sizeof(int16_t), &written, pdMS_TO_TICKS(100));
+                playedBytes += written;
+            }
+            else
+            {
+                if (endedNow)
+                {
+                    // Nhận tts_end và phát sạch buffer
+                    i2s_zero_dma_buffer(SPK_PORT);
+                    if (xSemaphoreTake(spkMutex, portMAX_DELAY) == pdTRUE)
+                    {
+                        if (activeTurn == servingTurn)
+                        {
+                            activeTurn = NO_TURN;
+                            streamEnded = false;
+                        }
+                        xSemaphoreGive(spkMutex);
+                    }
+
+                    emitEvent(servingTurn, SpkEventType::Finished, underruns, playedBytes);
+
+                    state = SpkState::Idle;
+                    servingTurn = NO_TURN;
+                }
+                else
+                {
+                    underruns++;
+                    i2s_zero_dma_buffer(SPK_PORT);
+                    vTaskDelay(5);
+                }
+            }
+            break;
+        
+        default:
+            break;
+        }
 
         vTaskDelay(pdMS_TO_TICKS(10));
     }

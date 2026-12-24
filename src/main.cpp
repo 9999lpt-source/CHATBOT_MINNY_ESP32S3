@@ -569,21 +569,21 @@ static void onMicFrame(const int16_t *samples, size_t count)
 }
 
 // ===== CALLBACK CHAY TRONG SPEAKER_TASK =====
-static void outSpkFrame(uint16_t gainVolume)
+static void outSpkFrame(const SpkEvent &event)
 {
-    uint16_t scanVolume = map(gainVolume, 0, 256, 0, 100);
+    // uint16_t scanVolume = map(gainVolume, 0, 256, 0, 100);
     
-    if (abs(static_cast<int32_t>(scanVolume) - static_cast<int32_t>(volumePrev)) >= 5)
-    {
-        volumePrev = scanVolume;
-        if (spkResultQueue == nullptr || xQueueSend(spkResultQueue, &volumePrev, 0) != pdTRUE)
-            droppedSpkResults.fetch_add(1);
-    }
+    // if (abs(static_cast<int32_t>(scanVolume) - static_cast<int32_t>(volumePrev)) >= 5)
+    // {
+    //     volumePrev = scanVolume;
+    //     if (spkResultQueue == nullptr || xQueueSend(spkResultQueue, &volumePrev, 0) != pdTRUE)
+    //         droppedSpkResults.fetch_add(1);
+    // }
 
-    if (spk::TONE_TEST_ENABLED)
-    {
-        playTestTone(440.0f, 3000);
-    }
+    // if (spk::TONE_TEST_ENABLED)
+    // {
+    //     playTestTone(440.0f, 3000);
+    // }
 
     return;
 }
@@ -608,7 +608,7 @@ static void createdVadQueue()
 // === TẠO QUEUE SPEAKER ===
 static void createdSpkQueue()
 {
-    spkResultQueue = xQueueCreate(spk::RESULT_QUEUE_LEN, sizeof(uint16_t));
+    spkResultQueue = xQueueCreate(spk::RESULT_QUEUE_LEN, sizeof(SpkEvent));
     Serial.println(spkResultQueue ? "[MAIN] speaker queue ok!" : "[MAIN] speaker queue fail!");  
 }
 
