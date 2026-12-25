@@ -23,8 +23,9 @@ enum class WsPushError : uint8_t
 
 typedef void (*WsStatusCallback)(WsStatus status);
 typedef void (*WsMessageCallback)(const ServerMessage &msg);
+typedef void (*WsBinaryCallback)(const uint8_t *data, size_t len);
 
-void initWs(WsStatusCallback onStatus, WsMessageCallback onMessage);
+void initWs(WsStatusCallback onStatus, WsMessageCallback onMessage, WsBinaryCallback onBinary);
 
 void wsStart(); // muốn kết nói (chỉ gắn cờ)
 void wsStop();	// muốn ngắt (chỉ gắn cờ)
@@ -35,6 +36,7 @@ bool wsPushAudio(const uint8_t *data, size_t len, int32_t turn, WsPushError* err
 bool wsEndAudio(int32_t turn); // [MIC] Ngừng nhận PCM mới, xả hết PCM còn lại.
 bool wsCancelAudio(int32_t turn); // [MIC] Hủy lượt thu cục bộ, xóa PCM tồn 
 void wsFlagAudioFailure(int32_t turn); // Đánh dấu lượt lỗi
+
 
 int32_t wsGetStackHighWaterMark(); // Kiểm tra sức khỏe 
 

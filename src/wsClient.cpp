@@ -12,6 +12,7 @@
 static WebSocketsClient ws;
 static WsStatusCallback statusCallback = NULL;
 static WsMessageCallback messageCallback = NULL;
+static WsBinaryCallback binaryCallback = NULL;
 
 static TaskHandle_t wsTaskHandle = nullptr;
 
@@ -330,6 +331,13 @@ static void onWsEvent(WStype_t type, uint8_t *payload, size_t length)
 							(unsigned)length, (int)n, (const char *)payload);
 		}
 		break;
+	}
+
+	case WStype_BIN:
+	{
+		if (binaryCallback != NULL && payload != nullptr && length > 0)
+        	binaryCallback(payload, length);
+    	break;
 	}
 
 	default:
@@ -707,7 +715,7 @@ static void cleanupWsInit()
 }
 
 // ===== CẤU HÌNH WEBSOCKET =====
-void initWs(WsStatusCallback onStatus, WsMessageCallback onMessage)
+void initWs(WsStatusCallback onStatus, WsMessageCallback onMessage, WsBinaryCallback onWsBinary)
 {
 	if (audioStorage != nullptr || ctrlQueue != nullptr)
 		return;
@@ -765,6 +773,7 @@ void initWs(WsStatusCallback onStatus, WsMessageCallback onMessage)
 	// TẠO Ws_Task
 	statusCallback = onStatus;
 	messageCallback = onMessage;
+	binaryCallback = onWsBinary;
 	BaseType_t ok = xTaskCreatePinnedToCore(
 		wsTask,
 		task::NETWORK.name,
