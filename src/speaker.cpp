@@ -371,6 +371,7 @@ static void spkTask(void *pvParameters)
         switch (state)
         {
         case SpkState::Idle:
+        {
             if (curTurn != NO_TURN)
             {
                 servingTurn = curTurn;
@@ -378,10 +379,12 @@ static void spkTask(void *pvParameters)
                 playedBytes = 0;
                 state = SpkState::Buffering;
             }
-            else vTaskDelay(10);
+            else vTaskDelay(pdMS_TO_TICKS(10));
             break;
+        }
 
         case SpkState::Buffering:
+        {
             if (curTurn != servingTurn)
             {
                 state = SpkState::Idle;
@@ -394,10 +397,12 @@ static void spkTask(void *pvParameters)
                 state = SpkState::Playing;
                 emitEvent(servingTurn, SpkEventType::Started, 0, 0);
             }
-            else vTaskDelay(5);
+            else vTaskDelay(pdMS_TO_TICKS(5));
             break;
-
+        }
+        
         case SpkState::Playing:
+        {
             if (curTurn != servingTurn)
             {
                 state = SpkState::Idle;
@@ -451,12 +456,11 @@ static void spkTask(void *pvParameters)
                 else
                 {
                     underruns++;
-                    i2s_zero_dma_buffer(SPK_PORT);
-                    vTaskDelay(5);
+                    vTaskDelay(pdMS_TO_TICKS(5));
                 }
             }
             break;
-        
+        }
         default:
             break;
         }

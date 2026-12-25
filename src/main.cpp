@@ -56,6 +56,7 @@ static std::atomic<uint32_t> droppedMicResults{0};  //phát hiện queue kết q
 // ===== SPEAKER QUEUE =====
 static QueueHandle_t spkResultQueue = nullptr;
 static std::atomic<uint32_t> droppedSpkResults{0};
+static std::atomic<uint32_t> spkTestRequest{0};
 
 // ===== KẾT QUẢ VAD =====
 struct 
@@ -97,7 +98,8 @@ static void onButtonPress()
         return;
     }
 
-    listenRequest.fetch_add(1);
+    // listenRequest.fetch_add(1);
+    spkTestRequest.fetch_add(1);
 }
 
 // ===== HÀM GỌI KHI THAY ĐỔI TRẠNG THÁI WIFI =====
@@ -574,6 +576,83 @@ static void outSpkFrame(const SpkEvent &event)
         droppedSpkResults.fetch_add(1);
 }
 
+// === HÀM HỖ TRỢ TEST SPEAKER =====
+// ===== TEST SÓNG SIN QUA PIPELINE LOA (BƯỚC 5B) =====
+
+static void runSpkSineTest()
+{
+    static uint32_t activeReq = 0;
+    static bool running = false;
+    static int32_t testTurn = 0;
+    static uint32_t framesPushed = 0;
+    static uint32_t lastPushMs = 0;
+    static float phase = 0.0f;
+
+    constexpr uint32_t TOTAL_FRAMES = 150;   // 150 khung * 20 ms = 3 giây (96.000 byte)
+    constexpr float FREQ_HZ = 440.0f;        // Nốt La chuẩn 440 Hz
+    constexpr float AMP = 12000.0f;          // Biên độ an toàn, tránh rè loa
+    const float phaseStep = (TWO_PI * FREQ_HZ) / static_cast<float>(audio::SAMPLE_RATE);
+
+    uint32_t req = spkTestRequest.load();
+    if (req == 0)
+        return;
+
+    // Bắt đầu lượt test mới khi vừa bấm nút
+    if (req != activeReq)
+    {
+        activeReq = req;
+        testTurn = turnCounter.fetch_add(1) + 1;
+        framesPushed = 0;
+        lastPushMs = millis() - 20; // Bơm khung đầu ngay lập tức
+        phase = 0.0f;
+
+        if (!spkBeginAudio(testTurn))
+        {
+            Serial.printf("[SPK-TEST] spkBeginAudio FAIL turn=%ld\n", (long)testTurn);
+            running = false;
+            return;
+        }
+        Serial.printf("[SPK-TEST] START turn=%ld\n", (long)testTurn);
+        running = true;
+    }
+
+    if (!running)
+        return;
+
+    // Bơm đều đặn mỗi 20 ms giống tốc độ mạng thực tế
+    uint32_t now = millis();
+    if ((uint32_t)(now - lastPushMs) < 20)
+        return;
+    lastPushMs = now;
+
+    if (framesPushed < TOTAL_FRAMES)
+    {
+        int16_t frame[audio::FRAME_SAMPLES];
+        for (size_t i = 0; i < audio::FRAME_SAMPLES; i++)
+        {
+            frame[i] = static_cast<int16_t>(sinf(phase) * AMP);
+            phase += phaseStep;
+            if (phase >= TWO_PI)
+                phase -= TWO_PI;
+        }
+
+        if (!spkPushPcm(reinterpret_cast<const uint8_t*>(frame), sizeof(frame), testTurn))
+        {
+            Serial.printf("[SPK-TEST] spkPushPcm FAIL tai khung %lu\n", (unsigned long)framesPushed);
+            running = false;
+            return;
+        }
+        framesPushed++;
+    }
+    else
+    {
+        bool ok = spkEndAudio(testTurn);
+        Serial.printf("[SPK-TEST] END turn=%ld ok=%d frames=%lu\n",
+                      (long)testTurn, ok ? 1 : 0, (unsigned long)framesPushed);
+        running = false;
+    }
+}
+
 // === TẠO QUEUE GỬI KẾT QUẢ TỪ MIC_TASK -> LOOP ===
 static void createdMicResultQueue()
 {
@@ -696,6 +775,7 @@ void loop()
             Serial.printf("[VAD] Mat %lu bao cao\n", (unsigned long)lost);
     }
 
+    runSpkSineTest();
     if (spkResultQueue != nullptr)
     {
         SpkEvent spkEvent;
@@ -703,8 +783,8 @@ void loop()
         {
             if (spk::LOG_SPEAKER)
                 Serial.printf(
-                    "[SPK] turn=%lu type=%u underruns=%lu playedBytes=%lu\n",
-                    (unsigned long)spkEvent.turn,
+                    "[SPK] turn=%ld type=%u underruns=%lu playedBytes=%lu\n",
+                    (long)spkEvent.turn,
                     (unsigned)spkEvent.type,
                     (unsigned long)spkEvent.underruns,
                     (unsigned long)spkEvent.playedBytes);
