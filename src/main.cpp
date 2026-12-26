@@ -57,6 +57,7 @@ static std::atomic<uint32_t> droppedMicResults{0};  //phát hiện queue kết q
 // ===== SPEAKER QUEUE =====
 static QueueHandle_t spkResultQueue = nullptr;
 static std::atomic<uint32_t> droppedSpkResults{0};
+static std::atomic<uint32_t> spkTestRequest{0};
 
 // ===== KẾT QUẢ VAD =====
 struct 
@@ -146,7 +147,6 @@ static void onWsStatus(WsStatus s)
 		break;
 	case WsStatus::Disconnected:
     {
-        spkCancelAudio(turnCounter.load());
 		if (WiFi.status() == WL_CONNECTED)
         {
 			oledSetText("Mất kết nối Server");
@@ -750,6 +750,26 @@ void loop()
         if(lost > 0)
             Serial.printf("[VAD] Mat %lu bao cao\n", (unsigned long)lost);
     }
+
+    if (spkResultQueue != nullptr)
+    {
+        SpkEvent spkEvent;
+        while (xQueueReceive(spkResultQueue, &spkEvent, 0) == pdTRUE)
+        {
+            if (spk::LOG_SPEAKER)
+                Serial.printf(
+                    "[SPK] turn=%ld type=%u underruns=%lu playedBytes=%lu\n",
+                    (long)spkEvent.turn,
+                    (unsigned)spkEvent.type,
+                    (unsigned long)spkEvent.underruns,
+                    (unsigned long)spkEvent.playedBytes);
+        }
+
+        uint32_t lost =  droppedSpkResults.exchange(0);
+        if (lost > 0)
+          Serial.printf("[SPK] Mat %lu bao cao\n", (unsigned long)lost);  
+    }
+
 
     // Kiểm tra sức khỏe các task
     uint32_t now = millis();
