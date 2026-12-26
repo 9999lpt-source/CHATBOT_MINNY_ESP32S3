@@ -58,7 +58,7 @@ namespace net
 
 	// ----- WEBSOCKET -----
 	constexpr bool USE_LOCAL_SERVER = true;
-	constexpr const char *WS_HOST = USE_LOCAL_SERVER ? "192.168.1.80" : "chatbot-minny.onrender.com";
+	constexpr const char *WS_HOST = USE_LOCAL_SERVER ? "192.168.1.103" : "chatbot-minny.onrender.com";
 	constexpr uint16_t WS_PORT = USE_LOCAL_SERVER ? 8000 : 443;
 	constexpr bool WS_USE_SSL = !USE_LOCAL_SERVER;
 	constexpr const char *WS_PATH = "/ws/minny";
@@ -87,7 +87,7 @@ namespace task
 	};
 
 	constexpr uint32_t HEALTH_CHECK_INTERVAL_MS = 5000;
-	constexpr bool LOG_CHECK_HEALTH = false;
+	constexpr bool LOG_CHECK_HEALTH = true;
 
 	constexpr Cfg OLED = {"Oled_Task", 4096, 1, 1};
 	constexpr Cfg BUTTON = {"Button_Task", 2048, 2, 1};
@@ -187,7 +187,7 @@ namespace preroll
 // ===== SPEAKER =====
 namespace spk
 {
-	constexpr bool LOG_SPEAKER = false;
+	constexpr bool LOG_SPEAKER = true;
 	constexpr bool TONE_TEST_ENABLED = false;
 	constexpr int DMA_COUNT = 8;
 
