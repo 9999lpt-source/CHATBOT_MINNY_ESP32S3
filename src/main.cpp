@@ -241,6 +241,7 @@ static void onWsBinary(const uint8_t *data, size_t len)
 
     if (!spkPushPcm(data, len, turn))
     {
+        oledSetText("Lỗi nhận âm thanh");
         Serial.printf("[MAIN] Day PCM vao loa that bai (turn=%ld, len=%u)\n",
                       (long)turn, (unsigned)len);
         ttsTurn.store(NO_TURN);
@@ -471,6 +472,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
         guardStartedMs = millis();
         calibrating = false;
         framesSent = 0;
+        oledSetText("Chuẩn bị nghe...");
         return;
     }
 
@@ -485,6 +487,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
     if (!calibrating)
     {
         vadStartCalibration();
+        oledSetText("Minny chờ nói...");
         calibrating = true;
     }
 
@@ -534,6 +537,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
     {
         if (activeTurn == NO_TURN)
         {
+            oledSetText("Minny đang nghe...");
             int32_t newTurn = turnCounter.fetch_add(1) + 1;
             if (wsBeginAudio(newTurn))
             {
@@ -581,6 +585,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
     {
         if (activeTurn != NO_TURN)
         {
+            oledSetText("Đã nghe!");
 
             if (!wsEndAudio(activeTurn))
             {
@@ -599,6 +604,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
     // Tiếng nói không đạt
     if (event == VadEvent::Rejected)
     {
+        oledSetText("Minny không nghe rõ, thử lại.");
         if (activeTurn != NO_TURN)
             if (!wsCancelAudio(activeTurn))
             {
@@ -616,6 +622,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
     // Không có tiếng nói
     if (event == VadEvent::NoSpeech)
     {
+        oledSetText("Minny không phát hiện giọng nói.");
         finishTurn(activeTurn, true, MicResultReason::NoSpeech, WsPushError::None);
         resetTurn();
         return;    

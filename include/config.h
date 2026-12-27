@@ -57,7 +57,7 @@ namespace net
 	constexpr const char *AP_SSID = "MINNY_SETUP_WIFI";
 
 	// ----- WEBSOCKET -----
-	constexpr bool USE_LOCAL_SERVER = true;
+	constexpr bool USE_LOCAL_SERVER = false;
 	constexpr const char *WS_HOST = USE_LOCAL_SERVER ? "192.168.1.103" : "chatbot-minny.onrender.com";
 	constexpr uint16_t WS_PORT = USE_LOCAL_SERVER ? 8000 : 443;
 	constexpr bool WS_USE_SSL = !USE_LOCAL_SERVER;
@@ -187,7 +187,7 @@ namespace preroll
 // ===== SPEAKER =====
 namespace spk
 {
-	constexpr bool LOG_SPEAKER = true;
+	constexpr bool LOG_SPEAKER = false;
 	constexpr bool TONE_TEST_ENABLED = false;
 	constexpr int DMA_COUNT = 8;
 
