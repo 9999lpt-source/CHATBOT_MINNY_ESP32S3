@@ -4,6 +4,10 @@
 #include <stdint.h>
 #include <stddef.h>
 
+constexpr size_t MAX_SERVER_MSG = 512;
+constexpr uint8_t MAX_COMMAND_ACTIONS = 4;
+constexpr size_t MAX_ACTION_LEN = 24;
+
 enum class ClientMsg : uint8_t
 {
 	AudioStart,
@@ -54,9 +58,9 @@ struct ServerMessage {
 	ServerState state;	// Chỉ có nghĩa khi type = state
 	ErrorCode code;		// Chỉ có nghĩa khi type = error
 	bool recoverable;	// Chỉ có nghĩa khi type = error
+	uint8_t actionCount;
+	char actions[MAX_COMMAND_ACTIONS][MAX_ACTION_LEN];
 };
-
-constexpr size_t MAX_SERVER_MSG = 512; // tin dài hơn thì bỏ qua
 
 // TRUE: thành công -> out = kết quả, FALSE: thất bại -> out không đổi.
 bool parseServerMessage(const char *json, size_t len, ServerMessage &out);

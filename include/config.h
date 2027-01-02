@@ -26,6 +26,9 @@ namespace pin
 
 	// volume potentiometer (ADC1)
 	constexpr int VOLUME_POT = 1;
+
+	// RGB Led
+	constexpr int RGB_LED = 48;
 } // namespace pin
 
 // ===== OLED =====
@@ -87,7 +90,7 @@ namespace task
 	};
 
 	constexpr uint32_t HEALTH_CHECK_INTERVAL_MS = 5000;
-	constexpr bool LOG_CHECK_HEALTH = false;
+	constexpr bool LOG_CHECK_HEALTH = true;
 
 	constexpr Cfg OLED = {"Oled_Task", 4096, 1, 1};
 	constexpr Cfg BUTTON = {"Button_Task", 2048, 2, 1};
@@ -95,6 +98,7 @@ namespace task
 	constexpr Cfg NETWORK = {"Network_Task", 8192, 3, 0};
 	constexpr Cfg MIC = {"Mic_Task", 6144, 5, 1};
 	constexpr Cfg SPK = {"Speaker_Task", 8192, 4, 1};
+	constexpr Cfg LED = {"Led_Task", 2048, 1, 1};
 
 } // namespace task
 
@@ -212,6 +216,15 @@ namespace spk
 	constexpr uint8_t RESULT_QUEUE_LEN = 8;
 
 	constexpr uint32_t SPK_MUTEX_WAIT_MS = 5;	// Thời gian chờ mutex
+}
+
+// ===== LED =====
+namespace led
+{
+	constexpr uint32_t TICK_MS = 25;			// LED_TASK MS
+	constexpr uint32_t ERROR_FLASH_MS = 800;	// CHU KỲ NHẤP NHÁY KHI LỖI
+	constexpr uint32_t LED_MUTEX_WAIT_MS = 5;
+	constexpr bool LOG_LED = false; 
 }
 
 #endif // CONFIG_H

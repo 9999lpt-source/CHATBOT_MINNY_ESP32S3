@@ -1,15 +1,21 @@
-#pragma once
-#include <Arduino.h>
+#ifndef CONTROL_LED_H
+#define CONTROL_LED_H
 
-enum class LedSystemState
+#include <stdint.h>
+
+enum class LedState : uint8_t
 {
-    DISCONNECTED,   // Mất WiFI
-    IDE,            // Sẵn sàng
-    LISTENING,      // Đang thu
-    PROCESSING,     // Đang gửi STT + LLM
-    SPEAKING,       // Đang phát loa TTS
-    ERROR_FLASH,    // Lỗi, nháy đỏ 0.5s
+	Disconnected = 0,
+	Idle = 1,
+	Listening = 2,
+	Processing = 3,
+	Speaking = 4,
+	Error = 5
 };
 
 void initLed();
-void ledSetState(LedSystemState state);
+void ledSetState(LedState state);
+void ledSetCommand(const char *cmd);
+int32_t ledGetStackHighWaterMark();
+
+#endif // CONTROL_LED_H

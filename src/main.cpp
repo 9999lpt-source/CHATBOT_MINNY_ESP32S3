@@ -8,6 +8,7 @@
 #include "preRoll.h"
 #include "micCapture.h"
 #include "speaker.h"
+#include "led.h"
 #include "config.h"
 #include <WiFi.h>
 #include <stddef.h>
@@ -90,6 +91,10 @@ static std::atomic<uint32_t> vadDiagRequest{0};
 static std::atomic<uint32_t> droppedVadReports{0};
 static std::atomic<uint32_t> preRollPushErrors{0};
 
+// ===== TRẠNG THÁI KẾT NỐI =====
+static std::atomic<bool> wsConnected{false};
+static std::atomic<bool> wifiConnected{false};
+
 // ===== HÀM GỌI KHI NHẤN NÚT =====
 static void onButtonPress()
 {
@@ -103,6 +108,7 @@ static void onButtonPress()
     ttsTurn.store(NO_TURN);
     spkCancelAudio();
     // spkTestRequest.fetch_add(1);
+    ledSetState(LedState::Listening);
 }
 
 // ===== HÀM GỌI KHI THAY ĐỔI TRẠNG THÁI WIFI =====
@@ -127,12 +133,17 @@ static void onWifiStatus(WifiStatus s)
 	}
 
 	if (s == WifiStatus::Connected)
+    {
 		wsStart();
+        wifiConnected.store(true);
+    }
 	else
     {
+        wifiConnected.store(false);
 		wsStop();
         ttsTurn.store(NO_TURN);
         spkCancelAudio();
+        ledSetState(LedState::Disconnected);
     }
 }
 
@@ -143,18 +154,22 @@ static void onWsStatus(WsStatus s)
 	switch (s)
 	{
 	case WsStatus::Connected:
+        wsConnected.store(true);
 		oledSetText("Đã kết nối Server!");
+        ledSetState(LedState::Idle);
 		break;
 	case WsStatus::Disconnected:
     {
 		if (WiFi.status() == WL_CONNECTED)
         {
+            wsConnected.store(false);
 			oledSetText("Mất kết nối Server");
         }
         ttsTurn.store(NO_TURN);
         spkCancelAudio();
-    }
+        ledSetState(LedState::Disconnected);
 		break;
+    }
 	default:
 		break;
 	}
@@ -197,21 +212,31 @@ static void onWsMessage(const ServerMessage &m)
 	case ServerMsg::State:
     {
 		if (m.state == ServerState::Transcribing)
+        {
 			oledSetText("Đang nhận dạng giọng nói...");
+        }
 		else if (m.state == ServerState::Thinking)
+        {
 			oledSetText("Đang suy nghĩ...");
-            break;
+        }
+        ledSetState(LedState::Processing);
+        break;
     }
+
 	case ServerMsg::Error:
     {
 		oledSetText(errorText(m.code));
+        ledSetState(LedState::Error);
         break;
     }
 
     case ServerMsg::TtsStart:
     {
         if (m.turn > 0 && spkBeginAudio(m.turn))
+        {
             ttsTurn.store(m.turn);
+            ledSetState(LedState::Speaking);
+        }
         else
             ttsTurn.store(NO_TURN);
         break;
@@ -223,8 +248,17 @@ static void onWsMessage(const ServerMessage &m)
         {
             spkEndAudio(m.turn);
             ttsTurn.store(NO_TURN);
+            ledSetState(LedState::Idle);
         }
         break;
+    }
+
+    case ServerMsg::Command:
+    {
+        for (uint8_t i = 0; i < m.actionCount; i++)
+        {
+            ledSetCommand(m.actions[i]);
+        }
     }
 
 	default:
@@ -439,6 +473,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
 
             finishTurn(activeTurn, false, MicResultReason::PushFailed, pushError);
             resetTurn();
+            ledSetState(LedState::Idle);
             return false;
         }
         framesSent++;
@@ -527,6 +562,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
         {
             wsFlagAudioFailure(activeTurn);
             wsCancelAudio(activeTurn);
+            ledSetState(LedState::Idle);
         }
         resetTurn();
         return;
@@ -567,6 +603,11 @@ static void onMicFrame(const int16_t *samples, size_t count)
             else
             {
                 finishTurn(newTurn, false, MicResultReason::BeginFailed, WsPushError::None);
+                oledSetText("Chưa kết nối Server!");
+                if (wsConnected.load())
+                    ledSetState(LedState::Idle);
+                else
+                    ledSetState(LedState::Disconnected);
                 resetTurn();
                 return;
             }
@@ -586,16 +627,19 @@ static void onMicFrame(const int16_t *samples, size_t count)
         if (activeTurn != NO_TURN)
         {
             oledSetText("Đã nghe!");
+            ledSetState(LedState::Processing);
 
             if (!wsEndAudio(activeTurn))
             {
                 finishTurn(activeTurn, false, MicResultReason::EndFailed, WsPushError::None);
+                ledSetState(LedState::Idle);
                 wsFlagAudioFailure(activeTurn);
             }
             else
             {
                 finishTurn(activeTurn, true, MicResultReason::Success, WsPushError::None);
             }
+
         }
         resetTurn();
         return;
@@ -605,6 +649,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
     if (event == VadEvent::Rejected)
     {
         oledSetText("Minny không nghe rõ, thử lại.");
+        ledSetState(LedState::Idle);
         if (activeTurn != NO_TURN)
             if (!wsCancelAudio(activeTurn))
             {
@@ -625,6 +670,7 @@ static void onMicFrame(const int16_t *samples, size_t count)
         oledSetText("Minny không phát hiện giọng nói.");
         finishTurn(activeTurn, true, MicResultReason::NoSpeech, WsPushError::None);
         resetTurn();
+        ledSetState(LedState::Idle);
         return;    
     }
 }
@@ -666,6 +712,7 @@ void setup()
 	Serial.begin(115200);
 	delay(1500);
 	initOled();
+    initLed();
 	initButton(onButtonPress);
 	initWs(onWsStatus, onWsMessage, onWsBinary);
 	initWifi(onWifiStatus);
@@ -797,16 +844,18 @@ void loop()
         uint32_t minFreeHeap = esp_get_minimum_free_heap_size();
         uint32_t freePsram = ESP.getFreePsram();
         uint32_t totalPsram = ESP.getPsramSize();
+        int32_t ledStackFree = ledGetStackHighWaterMark();
 
         micFramePrev = micFrameNow;
         lastHealthCheckMs = now;
         Serial.printf(
-            "%lu [HEALTH] Mic=%ld B Network=%ld B Speaker=%ld micFps=%.2f | "
+            "%lu [HEALTH] Mic=%ld B Network=%ld B Speaker=%ld micFps=%.2f Led=%ld| "
             "Heap=%lu B (Min=%lu B) PSRAM=%lu/%lu B\n",
             (unsigned long)now,
             (long)micStackFree,
             (long)wsStackFree,
             (long)spkStackFree,
+            (long)ledStackFree,
             micFps,
             (unsigned long)freeHeap,
             (unsigned long)minFreeHeap,

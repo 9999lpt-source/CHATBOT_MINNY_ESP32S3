@@ -113,6 +113,7 @@ static ErrorCode parseErrorCode(const char *s)
 //===== PHÂN GIẢI TOÀN BỘ TIN =====
 bool parseServerMessage(const char *json, size_t len, ServerMessage &out)
 {
+
 	if (json == NULL || len == 0 || len > MAX_SERVER_MSG)
 		return false;
 
@@ -125,6 +126,7 @@ bool parseServerMessage(const char *json, size_t len, ServerMessage &out)
 	m.state = ServerState::None;
 	m.code = ErrorCode::None;
 	m.recoverable = true;
+	m.actionCount = 0;
 
 	// đọc type
 	if (!parseType(doc["type"] | "", m.type))
@@ -143,6 +145,32 @@ bool parseServerMessage(const char *json, size_t len, ServerMessage &out)
 	{
 		if (!parseState(doc["value"] | "", m.state))
 			return false;
+	}
+
+	// đọc command
+	else if (m.type == ServerMsg::Command)
+	{
+		if (!doc["actions"].is<JsonArrayConst>())
+			return false;
+
+		JsonArrayConst arr = doc["actions"].as<JsonArrayConst>();
+		m.actionCount = 0;
+		for (JsonVariantConst item: arr)
+		{
+			if (m.actionCount > MAX_COMMAND_ACTIONS)
+				break;
+
+			if (item.is<const char *>())
+			{
+				const char *act = item.as<const char *>();
+				if (act != nullptr && act[0] != '\0')
+				{
+					strncpy(m.actions[m.actionCount], act, MAX_ACTION_LEN - 1);
+					m.actions[m.actionCount][MAX_ACTION_LEN - 1] = '\0';
+					m.actionCount++;
+				}	
+			}
+		}
 	}
 
 	//đọc error
