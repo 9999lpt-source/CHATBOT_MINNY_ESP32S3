@@ -172,7 +172,7 @@ static const char *errorText(ErrorCode c)
 	case ErrorCode::SttEmpty:
 		return "Không nhận ra giọng nói";
 	case ErrorCode::LlmFailed:
-		return "Lỗi khi suy ";
+		return "Lỗi khi suy nghĩ";
 	case ErrorCode::TtsFailed:
 		return "Lỗi tạo giọng nói";
 	case ErrorCode::MusicNotFound:
